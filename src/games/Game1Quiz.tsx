@@ -13,17 +13,17 @@ interface Game1QuizProps {
 }
 
 const OPTION_STYLES = [
-  'bg-rose-600 hover:bg-rose-500 border-rose-400/50',
-  'bg-sky-600 hover:bg-sky-500 border-sky-400/50',
-  'bg-amber-500 hover:bg-amber-400 border-amber-300/50 text-slate-950',
-  'bg-emerald-600 hover:bg-emerald-500 border-emerald-400/50',
+  'bg-gradient-to-l from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 border-indigo-400/40 text-white',
+  'bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 border-teal-400/40 text-white',
+  'bg-gradient-to-l from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 border-violet-400/40 text-white',
+  'bg-gradient-to-l from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 border-orange-400/40 text-white',
 ];
 
 export function Game1Quiz({ room, mySubmission, offsetMs, isDisplayOnly = false, onSubmit }: Game1QuizProps) {
   const [submitting, setSubmitting] = useState(false);
   const meta = room.round_meta;
   const options = meta.options ?? [];
-  const durationSec = meta.duration_sec ?? 7;
+  const durationSec = meta.duration_sec ?? 10;
   const chosenIdx = mySubmission ? (mySubmission.payload.option_index as number | undefined) : undefined;
 
   const handleSelect = async (idx: number) => {
@@ -44,7 +44,7 @@ export function Game1Quiz({ room, mySubmission, offsetMs, isDisplayOnly = false,
         <p className="text-slate-300 text-sm leading-7">
           ریاضی و هوش، ضرب‌المثل ایموجی و نوستالژی ایرانی!
           <br />
-          فقط <span className="font-bold text-amber-300">۷ ثانیه</span> وقت داری! جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!
+          فقط <span className="font-bold text-amber-300">۱۰ ثانیه</span> وقت داری! جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!
         </p>
       </div>
     );
@@ -168,11 +168,11 @@ export function Game1Quiz({ room, mySubmission, offsetMs, isDisplayOnly = false,
               type="button"
               disabled={isDisplayOnly || submitting || Boolean(mySubmission)}
               onClick={() => handleSelect(idx)}
-              className={`btn-touch min-h-[68px] text-base sm:text-lg justify-start text-right border-2 ${
+              className={`btn-touch min-h-[68px] text-base sm:text-lg justify-start text-right border ${
                 OPTION_STYLES[idx % OPTION_STYLES.length]
               } ${isDisplayOnly ? 'cursor-default opacity-95' : ''}`}
             >
-              <span className="w-8 h-8 rounded-xl bg-black/20 flex items-center justify-center font-extrabold shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-black/25 text-white flex items-center justify-center font-extrabold shrink-0">
                 {toPersianDigits(idx + 1)}
               </span>
               <span className="leading-snug">{opt}</span>

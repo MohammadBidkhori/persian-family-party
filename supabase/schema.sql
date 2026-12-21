@@ -513,7 +513,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 7;
+      v_duration := 10;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -550,7 +550,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 7;
+      v_duration := 10;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -656,7 +656,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 7;
+      v_duration := 10;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -984,7 +984,7 @@ BEGIN
   -- GAME 1: Mixed Quiz (+10 base + up to +5 speed bonus)
   IF v_room.current_game = 1 THEN
     v_correct_idx := COALESCE((v_item.content->>'correct_index')::INT, 0);
-    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 7), 1);
+    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 10), 1);
 
     WITH scored AS (
       SELECT

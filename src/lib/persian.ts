@@ -32,7 +32,7 @@ export const GAME_CATALOG: Record<GameNumber, GameCatalogEntry> = {
     title: 'مسابقه‌ی چهارگزینه‌ای',
     shortTitle: 'چهارگزینه‌ای',
     emoji: '🎯',
-    description: 'ریاضی و هوش، ضرب‌المثل‌های ایموجی و نوستالژی ایرانی. فقط ۷ ثانیه وقت داری و هر چی سریع‌تر جواب درست بدی امتیاز بیشتری می‌گیری!',
+    description: 'ریاضی و هوش، ضرب‌المثل‌های ایموجی و نوستالژی ایرانی. فقط ۱۰ ثانیه وقت داری و هر چی سریع‌تر جواب درست بدی امتیاز بیشتری می‌گیری!',
     accent: 'from-blue-500 to-indigo-600',
     turnBased: false,
   },

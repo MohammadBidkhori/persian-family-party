@@ -565,6 +565,14 @@ export function HostPage() {
                 وقت تمام / رد شد
               </button>
             </>
+          ) : room.current_game === 3 && room.phase === 'ACTIVE' && room.round_meta.step === 'PICK_DIFFICULTY' ? (
+            <button
+              type="button"
+              disabled
+              className="btn-touch bg-surface-700 text-slate-300 text-sm"
+            >
+              منتظر انتخاب سختی توسط بازیگر...
+            </button>
           ) : (room.current_game === 4 || room.current_game === 5) && room.phase === 'ACTIVE' ? (
             <button
               type="button"
