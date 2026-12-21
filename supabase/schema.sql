@@ -732,7 +732,7 @@ BEGIN
         );
       END LOOP;
 
-      v_duration := 7;
+      v_duration := 15;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -1259,9 +1259,9 @@ BEGIN
       'scored', true
     );
 
-  -- GAME 7: Speed Math (7-second unique mental math per player)
+  -- GAME 7: Speed Math (15-second unique mental math per player)
   ELSIF v_room.current_game = 7 THEN
-    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 7), 1);
+    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 15), 1);
 
     WITH scored AS (
       SELECT

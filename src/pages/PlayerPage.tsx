@@ -429,7 +429,7 @@ export function PlayerPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs font-bold text-slate-400 px-1">
             <span>
-              {gameMeta.emoji} بازی {toPersianDigits(gameMeta.id)}: {gameMeta.shortTitle}
+              {gameMeta.emoji} بازی {toPersianDigits(gameMeta.order)}: {gameMeta.shortTitle}
             </span>
             <span>دور {toPersianDigits(room.round_number)}</span>
           </div>

@@ -14,7 +14,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { GAME_LIST, QUIZ_CATEGORY_LABELS, toPersianDigits } from '../lib/persian';
+import { GAME_CATALOG, GAME_LIST, QUIZ_CATEGORY_LABELS, toPersianDigits } from '../lib/persian';
 import type { Difficulty, GameItem, GameNumber } from '../types/game';
 
 export function AdminPage() {
@@ -336,7 +336,7 @@ export function AdminPage() {
               activeGame === g.id ? 'bg-amber-400 text-slate-950' : 'bg-surface-800 text-slate-300 hover:bg-surface-700'
             }`}
           >
-            {g.emoji} {toPersianDigits(g.id)}. {g.shortTitle}
+            {g.emoji} {toPersianDigits(g.order)}. {g.shortTitle}
           </button>
         ))}
       </div>
@@ -371,7 +371,7 @@ export function AdminPage() {
       {showEditor && (
         <form onSubmit={handleSaveItem} className="card-panel space-y-3 border-amber-400/50">
           <h3 className="font-extrabold text-amber-300">
-            {editingItem ? 'ویرایش آیتم' : 'ایجاد آیتم جدید'} (بازی {toPersianDigits(activeGame)})
+            {editingItem ? 'ویرایش آیتم' : 'ایجاد آیتم جدید'} (بازی {toPersianDigits(GAME_CATALOG[activeGame].order)})
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

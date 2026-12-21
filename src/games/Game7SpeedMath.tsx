@@ -33,7 +33,7 @@ export function Game7SpeedMath({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const meta = room.round_meta;
-  const durationSec = meta.duration_sec ?? 7;
+  const durationSec = meta.duration_sec ?? 15;
   const myProblem = myPlayer ? meta.problems?.[myPlayer.id] : undefined;
 
   useEffect(() => {
@@ -67,11 +67,11 @@ export function Game7SpeedMath({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">⚡</div>
-        <h2 className="text-2xl font-extrabold text-cyan-300">ریاضی سرعتی (۷ ثانیه)</h2>
+        <h2 className="text-2xl font-extrabold text-cyan-300">ریاضی سرعتی (۱۵ ثانیه)</h2>
         <p className="text-slate-300 text-sm leading-7">
           برای هر بازیکن یک مسئله‌ی <strong>متفاوت</strong> (جمع دورقمی، تفریق یا ضرب ساده) میاد!
           <br />
-          فقط <span className="font-bold text-amber-300">۷ ثانیه</span> فرصت داری! جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!
+          فقط <span className="font-bold text-amber-300">۱۵ ثانیه</span> فرصت داری! جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!
         </p>
       </div>
     );
@@ -174,7 +174,7 @@ export function Game7SpeedMath({
             <h3 className="text-2xl md:text-3xl font-extrabold text-white">
               هر نفر در حال حل مسئله‌ی اختصاصی خودش است!
             </h3>
-            <p className="text-sm text-cyan-200 font-bold">جمع دورقمی، تفریق یا ضرب ساده — فقط ۷ ثانیه!</p>
+            <p className="text-sm text-cyan-200 font-bold">جمع دورقمی، تفریق یا ضرب ساده — فقط ۱۵ ثانیه!</p>
           </div>
         ) : !myProblem ? (
           <div className="text-center text-slate-300 font-bold py-6">

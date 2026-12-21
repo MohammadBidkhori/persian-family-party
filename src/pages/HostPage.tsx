@@ -640,7 +640,7 @@ export function HostPage() {
                 >
                   <div className="text-xl">{g.emoji}</div>
                   <div className="font-extrabold text-sm mt-1">
-                    {toPersianDigits(g.id)}. {g.shortTitle}
+                    {toPersianDigits(g.order)}. {g.shortTitle}
                   </div>
                 </button>
               );
