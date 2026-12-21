@@ -52,6 +52,15 @@ export function HostPage() {
   const [tvMode, setTvMode] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedTurnPlayerId, setSelectedTurnPlayerId] = useState('');
+  const [gameDurations, setGameDurations] = useState<Record<GameNumber, number>>({
+    1: 10,
+    2: 25,
+    3: 90,
+    4: 10,
+    5: 0,
+    6: 25,
+    7: 15,
+  });
 
   const { offsetMs } = useServerTime();
   const {
@@ -526,6 +535,49 @@ export function HostPage() {
           </div>
         )}
 
+        {/* Timer Selector for Timed Games (1, 2, 4, 6, 7) */}
+        {[1, 2, 4, 6, 7].includes(room.current_game) && (
+          <div className="rounded-2xl bg-surface-800 border border-white/10 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-300">زمان این مرحله (ثانیه):</label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  dir="ltr"
+                  min={5}
+                  max={180}
+                  value={gameDurations[room.current_game]}
+                  onChange={(e) => {
+                    const val = Math.max(5, Math.min(180, Number(e.target.value) || 5));
+                    setGameDurations((prev) => ({ ...prev, [room.current_game]: val }));
+                  }}
+                  className="w-20 h-9 rounded-xl bg-surface-900 border border-white/15 px-2 text-center text-sm font-extrabold text-amber-300"
+                />
+                <span className="text-xs text-slate-400">ثانیه</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[7, 10, 15, 20, 25, 30].map((sec) => {
+                const active = gameDurations[room.current_game] === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setGameDurations((prev) => ({ ...prev, [room.current_game]: sec }))}
+                    className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors ${
+                      active
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-surface-900 text-slate-300 hover:bg-surface-700 border border-white/10'
+                    }`}
+                  >
+                    {toPersianDigits(sec)} ثانیه
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {/* Start Round / Next Question */}
           <button
@@ -535,6 +587,9 @@ export function HostPage() {
               hostAdvance('start_round', {
                 game: room.current_game,
                 active_player_id: isTurnGame ? selectedTurnPlayerId : undefined,
+                duration_sec: [1, 2, 4, 6, 7].includes(room.current_game)
+                  ? gameDurations[room.current_game]
+                  : undefined,
               })
             }
             className="btn-touch bg-emerald-500 hover:bg-emerald-400 text-slate-950"

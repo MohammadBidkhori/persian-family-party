@@ -90,7 +90,8 @@ export function Game4Bomb({
     );
   }
 
-  const promptText = `توی ۱۰ ثانیه ${toPersianDigits(meta.required_count ?? 3)} تا ${meta.category ?? ''} با حرف «${
+  const durationSec = meta.duration_sec ?? 10;
+  const promptText = `توی ${toPersianDigits(durationSec)} ثانیه ${toPersianDigits(meta.required_count ?? 3)} تا ${meta.category ?? ''} با حرف «${
     meta.letter ?? ''
   }» بگو!`;
 
@@ -162,7 +163,7 @@ export function Game4Bomb({
           {meta.letter}
         </div>
 
-        <TimerBar timerEndsAt={room.timer_ends_at} durationSec={10} offsetMs={offsetMs} size="large" />
+        <TimerBar timerEndsAt={room.timer_ends_at} durationSec={durationSec} offsetMs={offsetMs} size="large" />
       </div>
     </div>
   );

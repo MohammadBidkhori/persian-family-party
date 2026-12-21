@@ -123,7 +123,7 @@ export function AdminPage() {
     setFormQuestion('');
     setFormOptions(['', '', '', '']);
     setFormCorrectIndex(0);
-    setFormDuration(25);
+    setFormDuration(activeGame === 1 ? 10 : 25);
     setFormCorrectNumber('');
     setFormUnit('');
     setFormWord('');
@@ -443,8 +443,8 @@ export function AdminPage() {
                 <label className="font-bold mr-2">زمان (ثانیه):</label>
                 <input
                   type="number"
-                  min={10}
-                  max={90}
+                  min={5}
+                  max={180}
                   value={formDuration}
                   onChange={(e) => setFormDuration(Number(e.target.value))}
                   className="w-20 h-10 rounded-xl bg-surface-800 border border-white/15 px-2 text-center"
@@ -578,7 +578,7 @@ export function AdminPage() {
           <div className="text-5xl">⚡</div>
           <h3 className="text-xl font-extrabold text-cyan-300">ریاضی سرعتی (تولید خودکار)</h3>
           <p className="text-sm text-slate-300 leading-7 max-w-md mx-auto">
-            مسئله‌های این بخش (جمع دورقمی، تفریق و ضرب ۱ رقم در ۲ رقم) در شروع هر دور به‌صورت <strong>خودکار و متفاوت</strong> برای هر بازیکن روی سرور تولید می‌شوند و نیازی به تعریف سوال دستی ندارند.
+            مسئله‌های این بخش (جمع دورقمی، تفریق و ضرب ۱ رقم در ۲ رقم) در شروع هر دور به‌صورت <strong>خودکار و متفاوت</strong> برای هر بازیکن روی سرور تولید می‌شوند و نیازی به تعریف سوال دستی ندارند. زمان هر مرحله هم مستقیماً در پنل میزبان قابل تغییر است.
           </p>
         </div>
       ) : loadingItems ? (

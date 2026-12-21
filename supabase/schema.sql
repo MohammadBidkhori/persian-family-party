@@ -395,6 +395,7 @@ DECLARE
   v_round INT;
   v_round_key TEXT;
   v_duration INT;
+  v_custom_duration INT;
   v_active_player public.players%ROWTYPE;
   v_active_family_id UUID;
   v_active_player_id UUID;
@@ -421,6 +422,12 @@ BEGIN
   END IF;
 
   v_used := COALESCE(v_room.used_item_ids, '{}'::UUID[]);
+
+  IF p_params ? 'duration_sec' AND NULLIF(p_params->>'duration_sec', '') IS NOT NULL THEN
+    v_custom_duration := GREATEST(5, LEAST(180, (p_params->>'duration_sec')::INT));
+  ELSE
+    v_custom_duration := NULL;
+  END IF;
 
   -- 1. Select a game (goes to INTRO screen)
   IF p_action = 'select_game' THEN
@@ -513,7 +520,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 10;
+      v_duration := GREATEST(5, LEAST(180, COALESCE(v_custom_duration, (v_item.content->>'duration_sec')::INT, 10)));
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -550,7 +557,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 10;
+      v_duration := GREATEST(5, LEAST(180, COALESCE(v_custom_duration, (v_item.content->>'duration_sec')::INT, 25)));
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -602,7 +609,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 10;
+      v_duration := GREATEST(5, LEAST(180, COALESCE(v_custom_duration, 10)));
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -656,7 +663,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := 10;
+      v_duration := GREATEST(5, LEAST(180, COALESCE(v_custom_duration, (v_item.content->>'duration_sec')::INT, 25)));
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -702,7 +709,7 @@ BEGIN
         );
       END LOOP;
 
-      v_duration := 15;
+      v_duration := GREATEST(5, LEAST(180, COALESCE(v_custom_duration, 15)));
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -825,6 +832,12 @@ BEGIN
 
     v_pts := CASE v_diff WHEN 'easy' THEN 10 WHEN 'medium' THEN 20 ELSE 30 END;
     v_used := COALESCE(v_room.used_item_ids, '{}'::UUID[]);
+
+  IF p_params ? 'duration_sec' AND NULLIF(p_params->>'duration_sec', '') IS NOT NULL THEN
+    v_custom_duration := GREATEST(5, LEAST(180, (p_params->>'duration_sec')::INT));
+  ELSE
+    v_custom_duration := NULL;
+  END IF;
 
     SELECT * INTO v_item
     FROM public.game_items
