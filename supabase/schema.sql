@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS public.rooms (
   code CHAR(4) NOT NULL UNIQUE,
   host_token TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'LOBBY' CHECK (status IN ('LOBBY', 'PLAYING', 'FINISHED')),
-  current_game INT NOT NULL DEFAULT 1 CHECK (current_game BETWEEN 1 AND 6),
+  current_game INT NOT NULL DEFAULT 1 CHECK (current_game BETWEEN 1 AND 7),
   phase TEXT NOT NULL DEFAULT 'INTRO' CHECK (phase IN ('INTRO', 'ACTIVE', 'VOTING', 'REVEAL', 'LEADERBOARD', 'PODIUM')),
   current_item_id UUID NULL,
   round_number INT NOT NULL DEFAULT 0,
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS public.players (
 
 CREATE TABLE IF NOT EXISTS public.game_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  game_type INT NOT NULL CHECK (game_type BETWEEN 1 AND 6),
+  game_type INT NOT NULL CHECK (game_type BETWEEN 1 AND 7),
   category TEXT NULL,
   difficulty TEXT NULL CHECK (difficulty IS NULL OR difficulty IN ('easy', 'medium', 'hard')),
   content JSONB NOT NULL,
@@ -403,6 +403,14 @@ DECLARE
   v_joke_ids UUID[];
   v_player_count INT;
   v_next_idx INT;
+  v_p RECORD;
+  v_problems JSONB := '{}'::JSONB;
+  v_op_roll INT;
+  v_a INT;
+  v_b INT;
+  v_ans INT;
+  v_expr TEXT;
+  v_op TEXT;
 BEGIN
   SELECT * INTO v_room FROM public.rooms WHERE id = p_room_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -417,7 +425,7 @@ BEGIN
   -- 1. Select a game (goes to INTRO screen)
   IF p_action = 'select_game' THEN
     v_game := COALESCE((p_params->>'game')::INT, v_room.current_game);
-    IF v_game < 1 OR v_game > 6 THEN
+    IF v_game < 1 OR v_game > 7 THEN
       RAISE EXCEPTION 'شماره بازی نامعتبر است';
     END IF;
 
@@ -693,6 +701,52 @@ BEGIN
           active_family_id = NULL, active_player_id = NULL,
           used_item_ids = v_used, round_meta = v_meta, updated_at = NOW()
       WHERE id = p_room_id RETURNING * INTO v_room;
+
+    ELSIF v_game = 7 THEN
+      v_problems := '{}'::JSONB;
+      FOR v_p IN SELECT id FROM public.players WHERE room_id = p_room_id LOOP
+        v_op_roll := floor(random() * 3)::INT;
+        IF v_op_roll = 0 THEN
+          v_a := 11 + floor(random() * 59)::INT;
+          v_b := 11 + floor(random() * 59)::INT;
+          v_ans := v_a + v_b;
+          v_expr := format('%s + %s', v_a, v_b);
+          v_op := 'add';
+        ELSIF v_op_roll = 1 THEN
+          v_a := 30 + floor(random() * 60)::INT;
+          v_b := 11 + floor(random() * (v_a - 15))::INT;
+          v_ans := v_a - v_b;
+          v_expr := format('%s − %s', v_a, v_b);
+          v_op := 'sub';
+        ELSE
+          v_a := 2 + floor(random() * 8)::INT;
+          v_b := 11 + floor(random() * 19)::INT;
+          v_ans := v_a * v_b;
+          v_expr := format('%s × %s', v_a, v_b);
+          v_op := 'mul';
+        END IF;
+
+        v_problems := v_problems || jsonb_build_object(
+          v_p.id::TEXT,
+          jsonb_build_object('expr', v_expr, 'op', v_op, 'answer', v_ans)
+        );
+      END LOOP;
+
+      v_duration := 7;
+      v_meta := jsonb_build_object(
+        'round_key', v_round_key,
+        'duration_sec', v_duration,
+        'problems', v_problems,
+        'scored', false
+      );
+
+      UPDATE public.rooms
+      SET status = 'PLAYING', current_game = 7, phase = 'ACTIVE',
+          current_item_id = NULL, round_number = v_round,
+          timer_ends_at = NOW() + make_interval(secs => v_duration),
+          active_family_id = NULL, active_player_id = NULL,
+          round_meta = v_meta, updated_at = NOW()
+      WHERE id = p_room_id RETURNING * INTO v_room;
     END IF;
 
     RETURN jsonb_build_object('ok', true, 'room', to_jsonb(v_room) - 'host_token');
@@ -864,7 +918,7 @@ BEGIN
     END IF;
 
     -- Phase validation
-    IF v_room.current_game IN (1, 2, 6) AND v_room.phase <> 'ACTIVE' THEN
+    IF v_room.current_game IN (1, 2, 6, 7) AND v_room.phase <> 'ACTIVE' THEN
       RAISE EXCEPTION 'زمان ارسال پاسخ به پایان رسیده است';
     END IF;
     IF v_room.current_game IN (4, 5) AND v_room.phase <> 'VOTING' THEN
@@ -934,6 +988,9 @@ DECLARE
   v_winners JSONB := '[]'::JSONB;
   v_winner_ids UUID[] := '{}'::UUID[];
   v_winners_count INT := 0;
+  v_math_scorers JSONB := '[]'::JSONB;
+  v_correct_count INT := 0;
+  v_total_submitted INT := 0;
 BEGIN
   SELECT * INTO v_room FROM public.rooms WHERE id = p_room_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -1199,6 +1256,70 @@ BEGIN
       'winners', v_winners,
       'winner_ids', to_jsonb(v_winner_ids),
       'majority_voters_count', v_winners_count,
+      'scored', true
+    );
+
+  -- GAME 7: Speed Math (7-second unique mental math per player)
+  ELSIF v_room.current_game = 7 THEN
+    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 7), 1);
+
+    WITH scored AS (
+      SELECT
+        s.id,
+        s.player_id,
+        CASE
+          WHEN s.payload->>'answer' ~ '^-?[0-9]+$'
+            AND (v_room.round_meta->'problems'->(s.player_id::TEXT)->>'answer') IS NOT NULL
+            AND (s.payload->>'answer')::INT = (v_room.round_meta->'problems'->(s.player_id::TEXT)->>'answer')::INT
+          THEN
+            10 + GREATEST(0, LEAST(5, ROUND(
+              (EXTRACT(EPOCH FROM (COALESCE(v_room.timer_ends_at, NOW()) - s.submitted_at)) / v_duration) * 5
+            )::INT))
+          ELSE 0
+        END AS pts
+      FROM public.submissions s
+      WHERE s.room_id = p_room_id AND s.round_key = v_round_key
+    ),
+    upd_sub AS (
+      UPDATE public.submissions s
+      SET points_awarded = sc.pts
+      FROM scored sc
+      WHERE s.id = sc.id
+      RETURNING sc.player_id, sc.pts
+    )
+    UPDATE public.players p
+    SET score = p.score + u.pts
+    FROM upd_sub u
+    WHERE p.id = u.player_id AND u.pts > 0;
+
+    SELECT COUNT(*) INTO v_total_submitted
+    FROM public.submissions
+    WHERE room_id = p_room_id AND round_key = v_round_key;
+
+    SELECT COUNT(*) INTO v_correct_count
+    FROM public.submissions
+    WHERE room_id = p_room_id AND round_key = v_round_key AND points_awarded > 0;
+
+    SELECT COALESCE(jsonb_agg(t), '[]'::JSONB)
+    INTO v_math_scorers
+    FROM (
+      SELECT
+        p.id AS player_id,
+        p.name,
+        v_room.round_meta->'problems'->(p.id::TEXT)->>'expr' AS expr,
+        (v_room.round_meta->'problems'->(p.id::TEXT)->>'answer')::INT AS answer,
+        s.points_awarded AS points
+      FROM public.submissions s
+      JOIN public.players p ON p.id = s.player_id
+      WHERE s.room_id = p_room_id AND s.round_key = v_round_key AND s.points_awarded > 0
+      ORDER BY s.points_awarded DESC, s.submitted_at ASC
+      LIMIT 8
+    ) t;
+
+    v_result_meta := jsonb_build_object(
+      'speed_math_scorers', v_math_scorers,
+      'correct_count', v_correct_count,
+      'total_submitted', v_total_submitted,
       'scored', true
     );
   END IF;

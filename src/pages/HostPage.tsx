@@ -36,6 +36,7 @@ import { Game3Pantomime } from '../games/Game3Pantomime';
 import { Game4Bomb } from '../games/Game4Bomb';
 import { Game5LuckyJoke } from '../games/Game5LuckyJoke';
 import { Game6WhoInRoom } from '../games/Game6WhoInRoom';
+import { Game7SpeedMath } from '../games/Game7SpeedMath';
 
 const DEFAULT_FAMILIES = ['خانواده عمو', 'خانواده خاله', 'خانواده دایی', 'خانواده عمه'];
 
@@ -465,6 +466,9 @@ export function HostPage() {
               {room.current_game === 6 && (
                 <Game6WhoInRoom room={room} players={players} families={families} offsetMs={offsetMs} isDisplayOnly />
               )}
+              {room.current_game === 7 && (
+                <Game7SpeedMath room={room} offsetMs={offsetMs} isDisplayOnly />
+              )}
             </div>
           )}
         </div>
@@ -473,7 +477,7 @@ export function HostPage() {
       {/* Submission Progress Bar */}
       {room.status === 'PLAYING' &&
         (room.phase === 'ACTIVE' || room.phase === 'VOTING') &&
-        [1, 2, 4, 5, 6].includes(room.current_game) && (
+        [1, 2, 4, 5, 6, 7].includes(room.current_game) && (
           <div className="card-panel py-3 flex items-center justify-between gap-4">
             <span className="font-bold text-sm text-slate-300">تعداد پاسخ‌های ثبت‌شده:</span>
             <span className="text-xl font-extrabold text-emerald-300 tabular-nums">
@@ -618,7 +622,7 @@ export function HostPage() {
       {/* Game Selector */}
       {!tvMode && (
         <div className="card-panel space-y-3">
-          <h2 className="font-extrabold text-base text-white">انتخاب بازی (۱ تا ۶)</h2>
+          <h2 className="font-extrabold text-base text-white">انتخاب بازی (۱ تا ۷)</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {GAME_LIST.map((g) => {
               const active = room.current_game === g.id;

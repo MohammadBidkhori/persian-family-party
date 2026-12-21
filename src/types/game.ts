@@ -1,5 +1,5 @@
 export type RoomStatus = 'LOBBY' | 'PLAYING' | 'FINISHED';
-export type GameNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type GameNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type RoomPhase = 'INTRO' | 'ACTIVE' | 'VOTING' | 'REVEAL' | 'LEADERBOARD' | 'PODIUM';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
@@ -26,6 +26,20 @@ export interface WhoWinner {
   player_id: string;
   name: string;
   votes: number;
+}
+
+export interface SpeedMathProblem {
+  expr: string;
+  op: 'add' | 'sub' | 'mul';
+  answer: number;
+}
+
+export interface SpeedMathScorer {
+  player_id: string;
+  name: string;
+  expr: string;
+  answer: number;
+  points: number;
 }
 
 export interface RoundMeta {
@@ -76,6 +90,12 @@ export interface RoundMeta {
   winners?: WhoWinner[];
   winner_ids?: string[];
   majority_voters_count?: number;
+
+  // Game 7
+  problems?: Record<string, SpeedMathProblem>;
+  speed_math_scorers?: SpeedMathScorer[];
+  correct_count?: number;
+  total_submitted?: number;
 }
 
 export interface Room {

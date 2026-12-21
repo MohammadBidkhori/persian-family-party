@@ -79,9 +79,18 @@ export const GAME_CATALOG: Record<GameNumber, GameCatalogEntry> = {
     accent: 'from-pink-500 to-rose-600',
     turnBased: false,
   },
+  7: {
+    id: 7,
+    title: 'ریاضی سرعتی',
+    shortTitle: 'ریاضی سرعتی',
+    emoji: '⚡',
+    description: 'هر نفر یک مسئله‌ی متفاوت (جمع، تفریق یا ضرب ساده) می‌گیره و فقط ۷ ثانیه وقت داره جواب بده!',
+    accent: 'from-cyan-500 to-blue-600',
+    turnBased: false,
+  },
 };
 
-export const GAME_LIST: GameCatalogEntry[] = [1, 2, 3, 4, 5, 6].map((id) => GAME_CATALOG[id as GameNumber]);
+export const GAME_LIST: GameCatalogEntry[] = [1, 2, 3, 4, 5, 6, 7].map((id) => GAME_CATALOG[id as GameNumber]);
 
 export const QUIZ_CATEGORY_LABELS: Record<string, string> = {
   math: 'ریاضی و هوش',

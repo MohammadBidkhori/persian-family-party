@@ -21,6 +21,7 @@ import { Game3Pantomime } from '../games/Game3Pantomime';
 import { Game4Bomb } from '../games/Game4Bomb';
 import { Game5LuckyJoke } from '../games/Game5LuckyJoke';
 import { Game6WhoInRoom } from '../games/Game6WhoInRoom';
+import { Game7SpeedMath } from '../games/Game7SpeedMath';
 
 export function PlayerPage() {
   const [session, setSession] = useState<PlayerSession | null>(() => loadPlayerSession());
@@ -476,6 +477,15 @@ export function PlayerPage() {
               room={room}
               players={players}
               families={families}
+              mySubmission={mySubmission}
+              offsetMs={offsetMs}
+              onSubmit={handleSubmit}
+            />
+          )}
+          {room.current_game === 7 && (
+            <Game7SpeedMath
+              room={room}
+              myPlayer={myPlayer}
               mySubmission={mySubmission}
               offsetMs={offsetMs}
               onSubmit={handleSubmit}

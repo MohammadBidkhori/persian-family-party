@@ -565,7 +565,15 @@ export function AdminPage() {
       )}
 
       {/* Items List */}
-      {loadingItems ? (
+      {activeGame === 7 ? (
+        <div className="card-panel text-center space-y-3 py-10 border-cyan-400/40 bg-cyan-500/10">
+          <div className="text-5xl">⚡</div>
+          <h3 className="text-xl font-extrabold text-cyan-300">ریاضی سرعتی (تولید خودکار)</h3>
+          <p className="text-sm text-slate-300 leading-7 max-w-md mx-auto">
+            مسئله‌های این بخش (جمع دورقمی، تفریق و ضرب ۱ رقم در ۲ رقم) در شروع هر دور به‌صورت <strong>خودکار و متفاوت</strong> برای هر بازیکن روی سرور تولید می‌شوند و نیازی به تعریف سوال دستی ندارند.
+          </p>
+        </div>
+      ) : loadingItems ? (
         <div className="flex justify-center py-10">
           <Loader2 className="w-8 h-8 animate-spin text-amber-400" />
         </div>
