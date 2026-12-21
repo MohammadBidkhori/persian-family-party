@@ -565,7 +565,15 @@ export function AdminPage() {
       )}
 
       {/* Items List */}
-      {activeGame === 7 ? (
+      {activeGame === 5 ? (
+        <div className="card-panel text-center space-y-3 py-10 border-amber-400/40 bg-amber-500/10">
+          <div className="text-5xl">😂</div>
+          <h3 className="text-xl font-extrabold text-amber-300">جوک (اجرای آزاد)</h3>
+          <p className="text-sm text-slate-300 leading-7 max-w-md mx-auto">
+            در این بخش هر بازیکن یک جوک از خودش تعریف می‌کند و بقیه‌ی خانواده‌ها با استیکر امتیاز می‌دهند؛ نیازی به تعریف جوک از پیش تعیین‌شده نیست.
+          </p>
+        </div>
+      ) : activeGame === 7 ? (
         <div className="card-panel text-center space-y-3 py-10 border-cyan-400/40 bg-cyan-500/10">
           <div className="text-5xl">⚡</div>
           <h3 className="text-xl font-extrabold text-cyan-300">ریاضی سرعتی (تولید خودکار)</h3>
@@ -586,8 +594,6 @@ export function AdminPage() {
                 ? String(c.word ?? '')
                 : activeGame === 4
                 ? `${toPersianDigits(Number(c.required_count ?? 3))} تا ${c.category ?? ''} با حرف «${c.letter ?? ''}»`
-                : activeGame === 5
-                ? String(c.joke_text ?? '')
                 : String(c.question ?? '');
 
             return (

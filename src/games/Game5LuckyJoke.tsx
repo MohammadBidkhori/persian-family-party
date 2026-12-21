@@ -22,7 +22,6 @@ export function Game5LuckyJoke({
   myPlayer,
   mySubmission,
   isDisplayOnly = false,
-  onAction,
   onSubmit,
 }: Game5LuckyJokeProps) {
   const [submitting, setSubmitting] = useState(false);
@@ -32,16 +31,6 @@ export function Game5LuckyJoke({
 
   const isPerformer = Boolean(myPlayer && myPlayer.id === room.active_player_id);
   const isSameFamily = Boolean(myPlayer && myPlayer.family_id === room.active_family_id);
-
-  const handleSelectJoke = async (jokeText: string, isCustom: boolean) => {
-    if (submitting || !onAction) return;
-    setSubmitting(true);
-    try {
-      await onAction('joke_select', { joke_text: jokeText, is_custom: isCustom });
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleRate = async (rating: number) => {
     if (isDisplayOnly || mySubmission || submitting || !onSubmit || isSameFamily) return;
@@ -57,9 +46,9 @@ export function Game5LuckyJoke({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">😂</div>
-        <h2 className="text-2xl font-extrabold text-amber-300">جوک شانسی با امتیازدهی استیکری</h2>
+        <h2 className="text-2xl font-extrabold text-amber-300">جوک</h2>
         <p className="text-slate-300 text-sm leading-7">
-          نماینده‌ی هر خانواده یکی از ۳ جوک شانسی (یا جوک خودش!) رو تعریف می‌کنه.
+          نماینده‌ی هر خانواده یک جوک از خودش برای جمع تعریف می‌کنه!
           <br />
           اعضای خانواده‌ش نمی‌تونن رأی بدن! بقیه با استیکر از ۱ تا ۵ امتیاز می‌دن.
         </p>
@@ -155,64 +144,15 @@ export function Game5LuckyJoke({
     );
   }
 
-  // Step 1: Picking joke
-  if (meta.step === 'PICK_JOKE') {
-    if (isPerformer && !isDisplayOnly) {
-      const jokes = meta.offered_jokes ?? [];
-      return (
-        <div className="space-y-3 animate-pop-in">
-          <div className="card-panel text-center space-y-1 border-amber-400/50">
-            <div className="text-xl font-extrabold text-amber-300">نوبت جوک گفتن توئه!</div>
-            <p className="text-sm text-slate-300">یکی از این جوک‌ها رو انتخاب کن و برای جمع بخون:</p>
-          </div>
-          {jokes.map((j, idx) => (
-            <button
-              key={j.id}
-              type="button"
-              disabled={submitting}
-              onClick={() => handleSelectJoke(j.joke_text, false)}
-              className="w-full text-right rounded-2xl bg-surface-800 hover:bg-surface-700 border-2 border-white/15 hover:border-amber-400 p-4 text-sm leading-7 font-bold transition-colors"
-            >
-              <span className="text-amber-300 ml-1">جوک {toPersianDigits(idx + 1)}:</span>
-              {j.joke_text}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => handleSelectJoke('جوکِ خودم رو تعریف می‌کنم!', true)}
-            className="btn-touch w-full bg-indigo-600 hover:bg-indigo-500 border-2 border-indigo-400/50"
-          >
-            <Mic className="w-5 h-5" />
-            جوکِ خودم رو تعریف می‌کنم
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div className="card-panel text-center space-y-3 animate-pop-in">
-        <div className="text-5xl">🎤</div>
-        <h3 className="text-xl font-extrabold">
-          {activePlayer?.name ?? 'بازیکن'} در حال انتخاب جوک است...
-        </h3>
-        {activeFamily && (
-          <div className="flex justify-center">
-            <FamilyBadge name={activeFamily.name} color={activeFamily.color} size="md" />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // Step 2: Telling joke aloud
+  // ACTIVE (TELLING): Performer tells their own joke directly
   return (
     <div className="space-y-4 animate-pop-in">
       {isPerformer && !isDisplayOnly ? (
-        <div className="card-panel space-y-3 border-2 border-amber-400 bg-amber-500/10">
-          <div className="text-sm font-bold text-amber-300">حالا با صدای بلند تعریف کن!</div>
-          <p className="text-xl font-extrabold leading-9 text-white">
-            {meta.selected_joke_text ?? 'جوک خودم را تعریف می‌کنم!'}
+        <div className="card-panel text-center space-y-3 border-2 border-amber-400 bg-amber-500/10 py-8">
+          <Mic className="w-12 h-12 text-amber-300 mx-auto" />
+          <div className="text-2xl font-extrabold text-amber-300">نوبت جوک گفتن توئه!</div>
+          <p className="text-lg font-bold leading-8 text-white">
+            یک جوک باحال از خودت با صدای بلند برای جمع تعریف کن!
           </p>
         </div>
       ) : (

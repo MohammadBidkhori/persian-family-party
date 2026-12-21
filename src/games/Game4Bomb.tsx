@@ -46,7 +46,7 @@ export function Game4Bomb({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">💣</div>
-        <h2 className="text-2xl font-extrabold text-orange-300">بمب اسم‌فامیل شفاهی</h2>
+        <h2 className="text-2xl font-extrabold text-orange-300">اسم فامیل</h2>
         <p className="text-slate-300 text-sm leading-7">
           فقط ۱۰ ثانیه فرصت داری با صدای بلند اسم‌ها رو بگی!
           <br />

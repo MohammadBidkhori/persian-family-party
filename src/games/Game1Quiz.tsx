@@ -23,7 +23,7 @@ export function Game1Quiz({ room, mySubmission, offsetMs, isDisplayOnly = false,
   const [submitting, setSubmitting] = useState(false);
   const meta = room.round_meta;
   const options = meta.options ?? [];
-  const durationSec = meta.duration_sec ?? 25;
+  const durationSec = meta.duration_sec ?? 7;
   const chosenIdx = mySubmission ? (mySubmission.payload.option_index as number | undefined) : undefined;
 
   const handleSelect = async (idx: number) => {
@@ -44,7 +44,7 @@ export function Game1Quiz({ room, mySubmission, offsetMs, isDisplayOnly = false,
         <p className="text-slate-300 text-sm leading-7">
           ریاضی و هوش، ضرب‌المثل ایموجی و نوستالژی ایرانی!
           <br />
-          جواب درست ۱۰ امتیاز داره + تا ۵ امتیاز جایزه‌ی سرعت!
+          فقط <span className="font-bold text-amber-300">۷ ثانیه</span> وقت داری! جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!
         </p>
       </div>
     );

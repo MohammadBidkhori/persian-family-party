@@ -513,7 +513,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := COALESCE((v_item.content->>'duration_sec')::INT, 25);
+      v_duration := 7;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -550,7 +550,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := COALESCE((v_item.content->>'duration_sec')::INT, 25);
+      v_duration := 7;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -622,39 +622,9 @@ BEGIN
       WHERE id = p_room_id RETURNING * INTO v_room;
 
     ELSIF v_game = 5 THEN
-      -- Draw up to 3 unused jokes
-      SELECT
-        COALESCE(jsonb_agg(jsonb_build_object('id', j.id, 'joke_text', j.content->>'joke_text')), '[]'::JSONB),
-        COALESCE(array_agg(j.id), '{}'::UUID[])
-      INTO v_jokes, v_joke_ids
-      FROM (
-        SELECT id, content
-        FROM public.game_items
-        WHERE game_type = 5 AND is_active = TRUE AND NOT (id = ANY(v_used))
-        ORDER BY random()
-        LIMIT 3
-      ) j;
-
-      IF jsonb_array_length(v_jokes) < 3 THEN
-        SELECT
-          COALESCE(jsonb_agg(jsonb_build_object('id', j.id, 'joke_text', j.content->>'joke_text')), '[]'::JSONB),
-          COALESCE(array_agg(j.id), '{}'::UUID[])
-        INTO v_jokes, v_joke_ids
-        FROM (
-          SELECT id, content
-          FROM public.game_items
-          WHERE game_type = 5 AND is_active = TRUE
-          ORDER BY random()
-          LIMIT 3
-        ) j;
-        v_used := '{}'::UUID[];
-      END IF;
-
-      v_used := v_used || v_joke_ids;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
-        'step', 'PICK_JOKE',
-        'offered_jokes', v_jokes,
+        'step', 'TELLING',
         'scored', false
       );
 
@@ -664,7 +634,7 @@ BEGIN
           timer_ends_at = NULL,
           active_family_id = v_active_family_id,
           active_player_id = v_active_player_id,
-          used_item_ids = v_used, round_meta = v_meta, updated_at = NOW()
+          round_meta = v_meta, updated_at = NOW()
       WHERE id = p_room_id RETURNING * INTO v_room;
 
     ELSIF v_game = 6 THEN
@@ -686,7 +656,7 @@ BEGIN
       END IF;
 
       v_used := array_append(v_used, v_item.id);
-      v_duration := COALESCE((v_item.content->>'duration_sec')::INT, 25);
+      v_duration := 7;
       v_meta := jsonb_build_object(
         'round_key', v_round_key,
         'duration_sec', v_duration,
@@ -1014,7 +984,7 @@ BEGIN
   -- GAME 1: Mixed Quiz (+10 base + up to +5 speed bonus)
   IF v_room.current_game = 1 THEN
     v_correct_idx := COALESCE((v_item.content->>'correct_index')::INT, 0);
-    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 25), 1);
+    v_duration := GREATEST(COALESCE((v_room.round_meta->>'duration_sec')::INT, 7), 1);
 
     WITH scored AS (
       SELECT
