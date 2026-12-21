@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-family: 'Vazirmatn', system-ui, sans-serif;
+    touch-action: manipulation;
+    overflow-x: hidden;
+    min-height: 100%;
+    background-color: #0b1020;
+    color: #f8fafc;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  * {
+    touch-action: manipulation;
+    box-sizing: border-box;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  .btn-touch {
+    @apply min-h-[56px] rounded-2xl font-bold text-lg px-5 py-3 transition-transform active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 select-none shadow-lg;
+  }
+
+  .card-panel {
+    @apply bg-surface-900/90 border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-sm;
+  }
+
+  .input-touch {
+    @apply w-full min-h-[56px] rounded-2xl bg-surface-800 border-2 border-white/15 px-4 py-3 text-lg text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400 transition-colors;
+  }
+}
