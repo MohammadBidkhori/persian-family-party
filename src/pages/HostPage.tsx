@@ -486,7 +486,7 @@ export function HostPage() {
       {/* Submission Progress Bar */}
       {room.status === 'PLAYING' &&
         (room.phase === 'ACTIVE' || room.phase === 'VOTING') &&
-        [1, 2, 4, 5, 6, 7].includes(room.current_game) && (
+        [1, 2, 5, 6, 7].includes(room.current_game) && (
           <div className="card-panel py-3 flex items-center justify-between gap-4">
             <span className="font-bold text-sm text-slate-300">تعداد پاسخ‌های ثبت‌شده:</span>
             <span className="text-xl font-extrabold text-emerald-300 tabular-nums">
@@ -628,7 +628,28 @@ export function HostPage() {
             >
               منتظر انتخاب سختی توسط بازیگر...
             </button>
-          ) : (room.current_game === 4 || room.current_game === 5) && room.phase === 'ACTIVE' ? (
+          ) : room.current_game === 4 && room.phase === 'ACTIVE' ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => finalizeRound({ result: 'success' })}
+                className="btn-touch bg-emerald-600 hover:bg-emerald-500 border-2 border-emerald-300/60"
+              >
+                <CheckCircle2 className="w-5 h-5" />
+                درست گفت! (+۲۰)
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => finalizeRound({ result: 'fail' })}
+                className="btn-touch bg-rose-600 hover:bg-rose-500 border-2 border-rose-300/60"
+              >
+                <XCircle className="w-5 h-5" />
+                نتونست / رد شد
+              </button>
+            </>
+          ) : room.current_game === 5 && room.phase === 'ACTIVE' ? (
             <button
               type="button"
               disabled={busy}

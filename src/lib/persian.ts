@@ -62,7 +62,7 @@ export const GAME_CATALOG: Record<GameNumber, GameCatalogEntry> = {
     title: 'اسم فامیل',
     shortTitle: 'اسم فامیل',
     emoji: '💣',
-    description: '۱۰ ثانیه وقت داری با صدای بلند اسم‌ها رو بگی! بعدش بقیه رأی می‌دن قبول بود یا نه.',
+    description: 'توی زمان تعیین‌شده با صدای بلند اسم‌ها رو بگو! اگر میزبان تأیید کنه ۲۰ امتیاز می‌گیری.',
     accent: 'from-orange-500 to-red-600',
     turnBased: true,
   },

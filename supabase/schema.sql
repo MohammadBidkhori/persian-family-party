@@ -963,8 +963,8 @@ DECLARE
   v_result_meta JSONB := '{}'::JSONB;
   v_panto_result TEXT;
   v_panto_pts INT;
+  v_esm_passed BOOLEAN := FALSE;
   v_total_votes INT := 0;
-  v_yes_votes INT := 0;
   v_avg_rating NUMERIC := 0;
   v_joke_pts INT := 0;
   v_max_votes INT := 0;
@@ -1131,27 +1131,19 @@ BEGIN
       'scored', true
     );
 
-  -- GAME 4: Oral Esm-Famil Bomb (> 50% yes -> +20 to active player)
+  -- GAME 4: Oral Esm-Famil (host confirms pass/fail -> +20 to active player)
   ELSIF v_room.current_game = 4 THEN
-    SELECT
-      COUNT(*),
-      COUNT(*) FILTER (WHERE (payload->>'vote') = 'yes')
-    INTO v_total_votes, v_yes_votes
-    FROM public.submissions
-    WHERE room_id = p_room_id AND round_key = v_round_key;
+    v_esm_passed := (COALESCE(p_params->>'result', 'fail') = 'success');
 
-    IF v_total_votes > 0 AND v_yes_votes * 2 > v_total_votes AND v_room.active_player_id IS NOT NULL THEN
+    IF v_esm_passed AND v_room.active_player_id IS NOT NULL THEN
       UPDATE public.players
       SET score = score + 20
       WHERE id = v_room.active_player_id AND room_id = p_room_id;
     END IF;
 
     v_result_meta := jsonb_build_object(
-      'total_votes', v_total_votes,
-      'yes_votes', v_yes_votes,
-      'no_votes', GREATEST(v_total_votes - v_yes_votes, 0),
-      'passed', (v_total_votes > 0 AND v_yes_votes * 2 > v_total_votes),
-      'awarded_points', CASE WHEN (v_total_votes > 0 AND v_yes_votes * 2 > v_total_votes) THEN 20 ELSE 0 END,
+      'passed', v_esm_passed,
+      'awarded_points', CASE WHEN v_esm_passed THEN 20 ELSE 0 END,
       'scored', true
     );
 
