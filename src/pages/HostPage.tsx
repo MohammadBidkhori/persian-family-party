@@ -19,15 +19,19 @@ import {
   Eye,
   Vote,
   AlertTriangle,
+  Shuffle,
+  Globe,
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { clearHostSession, loadHostSession, saveHostSession } from '../lib/storage';
-import { GAME_CATALOG, GAME_LIST, normalizeDigits, toPersianDigits } from '../lib/persian';
+import { getGameCatalog, getGameList, getQuizCategoryLabel, normalizeDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { playBombBuzzer, playTick } from '../lib/sound';
 import { useServerTime } from '../hooks/useServerTime';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
-import type { GameNumber, HostSession } from '../types/game';
+import type { GameNumber, HostPreviewItem, HostSession, Language } from '../types/game';
 import { ConnectionPill } from '../components/ConnectionPill';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { LeaderboardView } from '../components/LeaderboardView';
 import { PodiumView } from '../components/PodiumView';
 import { Game1Quiz } from '../games/Game1Quiz';
@@ -38,11 +42,17 @@ import { Game5LuckyJoke } from '../games/Game5LuckyJoke';
 import { Game6WhoInRoom } from '../games/Game6WhoInRoom';
 import { Game7SpeedMath } from '../games/Game7SpeedMath';
 
-const DEFAULT_FAMILIES = ['خانواده عمو', 'خانواده خاله', 'خانواده دایی', 'خانواده عمه'];
+const DEFAULT_FAMILIES_FA = ['خانواده عمو', 'خانواده خاله', 'خانواده دایی', 'خانواده عمه'];
+const DEFAULT_FAMILIES_EN = ['Team Blue', 'Team Red', 'Team Green', 'Team Gold'];
+
+const PREVIEW_GAMES = new Set<number>([1, 2, 4, 6]);
 
 export function HostPage() {
+  const { lang, setLang, t, fmtNum } = useI18n();
   const [session, setSession] = useState<HostSession | null>(() => loadHostSession());
-  const [familyDrafts, setFamilyDrafts] = useState<string[]>(DEFAULT_FAMILIES);
+  const [familyDrafts, setFamilyDrafts] = useState<string[]>(() =>
+    lang === 'en' ? DEFAULT_FAMILIES_EN : DEFAULT_FAMILIES_FA
+  );
   const [newFamilyInput, setNewFamilyInput] = useState('');
   const [addRoomFamily, setAddRoomFamily] = useState('');
   const [loginCode, setLoginCode] = useState('');
@@ -62,6 +72,11 @@ export function HostPage() {
     7: 15,
   });
 
+  // Host Next-Question Preview state
+  const [previewItems, setPreviewItems] = useState<HostPreviewItem[]>([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [queuedItemId, setQueuedItemId] = useState<string>('');
+
   const { offsetMs } = useServerTime();
   const {
     room,
@@ -75,12 +90,65 @@ export function HostPage() {
     broadcastStateChange,
   } = useRoomRealtime(session?.roomId ?? null);
 
-  // Sync selectedTurnPlayerId when players change
+  const roomLanguage: Language = (room?.language ?? lang) as Language;
+  const gameCatalog = getGameCatalog(lang);
+  const gameList = getGameList(lang);
+
   useEffect(() => {
     if (!selectedTurnPlayerId && players.length > 0) {
       setSelectedTurnPlayerId(players[0].id);
     }
   }, [players, selectedTurnPlayerId]);
+
+  // Fetch previewable questions whenever game, round number, or room language changes
+  const fetchPreviewItems = useCallback(async () => {
+    if (!session || !room || !PREVIEW_GAMES.has(room.current_game)) {
+      setPreviewItems([]);
+      setQueuedItemId('');
+      return;
+    }
+    setPreviewLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('host_get_game_items', {
+        p_room_id: session.roomId,
+        p_host_token: session.hostToken,
+        p_game_type: room.current_game,
+        p_language: room.language ?? 'fa',
+      });
+      if (!error && data?.items) {
+        const list = data.items as HostPreviewItem[];
+        setPreviewItems(list);
+        const unused = list.filter((it) => !it.used);
+        const pool = unused.length > 0 ? unused : list;
+        if (pool.length > 0) {
+          const picked = pool[Math.floor(Math.random() * pool.length)];
+          setQueuedItemId(picked.id);
+        } else {
+          setQueuedItemId('');
+        }
+      }
+    } finally {
+      setPreviewLoading(false);
+    }
+  }, [session, room?.id, room?.current_game, room?.round_number, room?.language]);
+
+  useEffect(() => {
+    fetchPreviewItems();
+  }, [fetchPreviewItems]);
+
+  const queuedItem = useMemo(
+    () => previewItems.find((it) => it.id === queuedItemId) ?? null,
+    [previewItems, queuedItemId]
+  );
+
+  const handleShuffleQueued = () => {
+    if (previewItems.length === 0) return;
+    const unused = previewItems.filter((it) => !it.used && it.id !== queuedItemId);
+    const fallback = previewItems.filter((it) => it.id !== queuedItemId);
+    const pool = unused.length > 0 ? unused : fallback.length > 0 ? fallback : previewItems;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    setQueuedItemId(picked.id);
+  };
 
   // Game 4 Bomb tick-tock Web Audio API sound on Host device
   const lastTickSecRef = useRef<number | null>(null);
@@ -122,11 +190,20 @@ export function HostPage() {
     try {
       const names = familyDrafts.map((f) => f.trim()).filter(Boolean);
       const { data, error } = await supabase.rpc('create_room', {
-        p_family_names: names.length > 0 ? names : DEFAULT_FAMILIES,
+        p_family_names: names.length > 0 ? names : lang === 'en' ? DEFAULT_FAMILIES_EN : DEFAULT_FAMILIES_FA,
       });
       if (error || !data) {
-        setHostError(error?.message ?? 'خطا در ساخت اتاق');
+        setHostError(error?.message ?? t('خطا در ساخت اتاق', 'Failed to create room'));
         return;
+      }
+      // Sync room content language with host's active UI language
+      if (lang === 'en') {
+        await supabase.rpc('host_advance_state', {
+          p_room_id: data.room_id,
+          p_host_token: data.host_token,
+          p_action: 'set_language',
+          p_params: { language: 'en' },
+        });
       }
       const nextSession: HostSession = {
         roomId: data.room_id,
@@ -150,7 +227,7 @@ export function HostPage() {
         p_host_token: loginToken.trim(),
       });
       if (error || !data || !data.ok) {
-        setHostError('کد اتاق یا کلید میزبان اشتباه است.');
+        setHostError(t('کد اتاق یا کلید میزبان اشتباه است.', 'Invalid room code or host PIN.'));
         return;
       }
       const nextSession: HostSession = {
@@ -189,6 +266,11 @@ export function HostPage() {
     },
     [session, refresh, broadcastStateChange]
   );
+
+  const handleRoomLanguageChange = async (nextLang: Language) => {
+    setLang(nextLang);
+    await hostAdvance('set_language', { language: nextLang });
+  };
 
   const finalizeRound = useCallback(
     async (params: Record<string, unknown> = {}) => {
@@ -246,35 +328,51 @@ export function HostPage() {
     setSelectedTurnPlayerId(players[nextIdx].id);
   };
 
+  const formatItemSummary = (item: HostPreviewItem) => {
+    const c = item.content;
+    if (room?.current_game === 4) {
+      return `${fmtNum(Number(c.required_count ?? 3))} × ${String(c.category ?? '')} — «${String(c.letter ?? '')}»`;
+    }
+    return String(c.question ?? '');
+  };
+
   if (!isSupabaseConfigured) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card-panel max-w-md w-full text-center space-y-3">
           <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
-          <h1 className="text-xl font-extrabold">تنظیمات Supabase وارد نشده است</h1>
+          <h1 className="text-xl font-extrabold">
+            {t('تنظیمات Supabase وارد نشده است', 'Supabase is not configured')}
+          </h1>
           <p className="text-sm text-slate-300">
-            لطفاً فایل <code>.env</code> را تنظیم کرده و صفحه را رفرش کنید.
+            {t('لطفاً فایل .env را تنظیم کرده و صفحه را رفرش کنید.', 'Please configure your .env file and refresh.')}
           </p>
         </div>
       </div>
     );
   }
 
-  // CREATE / RECONNECT HOST SCREEN
   if (!session) {
     return (
       <div className="min-h-screen max-w-lg mx-auto p-4 py-6 space-y-5">
+        <div className="flex justify-end">
+          <LanguageToggle />
+        </div>
         <div className="text-center space-y-1">
           <div className="text-4xl">🎙️</div>
-          <h1 className="text-3xl font-extrabold">پنل میزبان</h1>
-          <p className="text-sm text-slate-300">یه اتاق جدید بساز یا به اتاق قبلی وصل شو.</p>
+          <h1 className="text-3xl font-extrabold">{t('پنل میزبان', 'Host Panel')}</h1>
+          <p className="text-sm text-slate-300">
+            {t('یه اتاق جدید بساز یا به اتاق قبلی وصل شو.', 'Create a new room or reconnect to an existing one.')}
+          </p>
         </div>
 
         <div className="card-panel space-y-4">
-          <h2 className="font-extrabold text-lg text-amber-300">ساخت اتاق جدید</h2>
+          <h2 className="font-extrabold text-lg text-amber-300">{t('ساخت اتاق جدید', 'Create New Room')}</h2>
 
           <div className="space-y-2">
-            <label className="text-sm font-bold text-slate-300">نام خانواده‌ها (قابل ویرایش)</label>
+            <label className="text-sm font-bold text-slate-300">
+              {t('نام خانواده‌ها (قابل ویرایش)', 'Families / Teams (editable)')}
+            </label>
             <div className="flex flex-wrap gap-2">
               {familyDrafts.map((f, idx) => (
                 <span
@@ -297,7 +395,7 @@ export function HostPage() {
                 type="text"
                 value={newFamilyInput}
                 onChange={(e) => setNewFamilyInput(e.target.value)}
-                placeholder="نام خانواده‌ی جدید..."
+                placeholder={t('نام خانواده‌ی جدید...', 'Add family name...')}
                 className="input-touch text-base"
               />
               <button
@@ -328,12 +426,14 @@ export function HostPage() {
             className="btn-touch w-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xl"
           >
             {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Play className="w-5 h-5" />}
-            ساخت اتاق و دریافت کد ۴ رقمی
+            {t('ساخت اتاق و دریافت کد ۴ رقمی', 'Create Room & Get 4-Digit Code')}
           </button>
         </div>
 
         <form onSubmit={handleHostLogin} className="card-panel space-y-3">
-          <h2 className="font-bold text-sm text-slate-300">اتصال مجدد با کد اتاق و کلید میزبان</h2>
+          <h2 className="font-bold text-sm text-slate-300">
+            {t('اتصال مجدد با کد اتاق و کلید میزبان', 'Reconnect with Room Code & Host PIN')}
+          </h2>
           <div className="grid grid-cols-3 gap-2">
             <input
               type="text"
@@ -342,7 +442,7 @@ export function HostPage() {
               maxLength={4}
               value={loginCode}
               onChange={(e) => setLoginCode(e.target.value)}
-              placeholder="کد ۴ رقمی"
+              placeholder={t('کد ۴ رقمی', '4-digit')}
               className="input-touch text-center text-base"
             />
             <input
@@ -350,21 +450,21 @@ export function HostPage() {
               dir="ltr"
               value={loginToken}
               onChange={(e) => setLoginToken(e.target.value)}
-              placeholder="کلید میزبان (Host PIN)"
+              placeholder={t('کلید میزبان (Host PIN)', 'Host PIN')}
               className="input-touch col-span-2 text-sm"
             />
           </div>
           <button type="submit" disabled={busy} className="btn-touch w-full bg-surface-700 hover:bg-surface-800 text-base">
-            ورود به اتاق قبلی
+            {t('ورود به اتاق قبلی', 'Reconnect')}
           </button>
         </form>
 
         <div className="flex items-center justify-center gap-4 text-xs text-slate-400">
-          <Link to="/" className="hover:text-white">صفحه بازیکن</Link>
+          <Link to="/" className="hover:text-white">{t('صفحه بازیکن', 'Player App')}</Link>
           <span>•</span>
-          <Link to="/admin" className="hover:text-white">مدیریت سوالات</Link>
+          <Link to="/admin" className="hover:text-white">{t('مدیریت سوالات', 'Admin')}</Link>
           <span>•</span>
-          <Link to="/test-connection" className="hover:text-white">تست اتصال</Link>
+          <Link to="/test-connection" className="hover:text-white">{t('تست اتصال', 'Connection Test')}</Link>
         </div>
       </div>
     );
@@ -374,7 +474,7 @@ export function HostPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-10 h-10 text-amber-400 animate-spin" />
-        <p className="font-bold text-slate-300">در حال بارگذاری داشبورد میزبان...</p>
+        <p className="font-bold text-slate-300">{t('در حال بارگذاری داشبورد میزبان...', 'Loading host dashboard...')}</p>
       </div>
     );
   }
@@ -384,16 +484,16 @@ export function HostPage() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card-panel max-w-sm w-full text-center space-y-4">
           <AlertTriangle className="w-12 h-12 text-rose-400 mx-auto" />
-          <h2 className="text-xl font-extrabold">{roomError ?? 'اتاق پیدا نشد'}</h2>
+          <h2 className="text-xl font-extrabold">{roomError ?? t('اتاق پیدا نشد', 'Room not found')}</h2>
           <button type="button" onClick={handleLogout} className="btn-touch w-full bg-amber-400 text-slate-950">
-            ساخت اتاق جدید
+            {t('ساخت اتاق جدید', 'Create New Room')}
           </button>
         </div>
       </div>
     );
   }
 
-  const gameMeta = GAME_CATALOG[room.current_game];
+  const gameMeta = gameCatalog[room.current_game];
   const isTurnGame = gameMeta.turnBased;
 
   return (
@@ -402,46 +502,48 @@ export function HostPage() {
       <header className="card-panel flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="flex items-center gap-3">
           <div className="rounded-2xl bg-amber-400 text-slate-950 px-4 py-1.5 text-center">
-            <div className="text-[10px] font-bold">کد اتاق</div>
-            <div className="text-2xl font-extrabold tracking-widest tabular-nums">{toPersianDigits(room.code)}</div>
+            <div className="text-[10px] font-bold">{t('کد اتاق', 'ROOM CODE')}</div>
+            <div className="text-2xl font-extrabold tracking-widest tabular-nums">{fmtNum(room.code)}</div>
           </div>
           <div>
             <div className="font-extrabold text-sm flex items-center gap-2">
               {gameMeta.emoji} {gameMeta.title}
             </div>
             <div className="text-xs text-slate-400">
-              {toPersianDigits(players.length)} بازیکن | وضعیت: {room.status === 'LOBBY' ? 'لابی انتظار' : room.phase}
+              {fmtNum(players.length)} {t('بازیکن', 'players')} |{' '}
+              {room.status === 'LOBBY' ? t('لابی انتظار', 'Lobby') : room.phase}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <LanguageToggle />
           <ConnectionPill status={connectionStatus} />
           <button
             type="button"
             onClick={() => setSoundEnabled((v) => !v)}
-            title="صدای بمب"
-            className="w-10 h-10 rounded-xl bg-surface-800 hover:bg-surface-700 flex items-center justify-center"
+            title={t('صدای بمب', 'Sound')}
+            className="w-9 h-9 rounded-xl bg-surface-800 hover:bg-surface-700 flex items-center justify-center"
           >
-            {soundEnabled ? <Volume2 className="w-5 h-5 text-emerald-300" /> : <VolumeX className="w-5 h-5 text-slate-400" />}
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-300" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
           </button>
           <button
             type="button"
             onClick={() => setTvMode((v) => !v)}
-            className={`h-10 px-3 rounded-xl font-bold text-xs flex items-center gap-1.5 ${
+            className={`h-9 px-3 rounded-xl font-bold text-xs flex items-center gap-1.5 ${
               tvMode ? 'bg-indigo-500 text-white' : 'bg-surface-800 text-slate-200 hover:bg-surface-700'
             }`}
           >
             <Monitor className="w-4 h-4" />
-            {tvMode ? 'خروج از حالت تلویزیون' : 'حالت تلویزیون'}
+            {tvMode ? t('خروج از حالت تلویزیون', 'Exit TV Mode') : t('حالت تلویزیون', 'TV Mode')}
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            title="خروج میزبان"
-            className="w-10 h-10 rounded-xl bg-surface-800 hover:bg-rose-500/20 flex items-center justify-center text-slate-300 hover:text-rose-300"
+            title={t('خروج میزبان', 'Sign Out')}
+            className="w-9 h-9 rounded-xl bg-surface-800 hover:bg-rose-500/20 flex items-center justify-center text-slate-300 hover:text-rose-300"
           >
-            <LogOut className="w-5 h-5" />
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
@@ -488,9 +590,11 @@ export function HostPage() {
         (room.phase === 'ACTIVE' || room.phase === 'VOTING') &&
         [1, 2, 5, 6, 7].includes(room.current_game) && (
           <div className="card-panel py-3 flex items-center justify-between gap-4">
-            <span className="font-bold text-sm text-slate-300">تعداد پاسخ‌های ثبت‌شده:</span>
+            <span className="font-bold text-sm text-slate-300">
+              {t('تعداد پاسخ‌های ثبت‌شده:', 'Submissions received:')}
+            </span>
             <span className="text-xl font-extrabold text-emerald-300 tabular-nums">
-              {toPersianDigits(submissions.length)} از {toPersianDigits(players.length)} نفر
+              {fmtNum(submissions.length)} {t('از', '/')} {fmtNum(players.length)}
             </span>
           </div>
         )}
@@ -498,21 +602,51 @@ export function HostPage() {
       {/* Primary Host Controls */}
       <div className="card-panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-extrabold text-base text-amber-300">کنترل جریان بازی</h2>
-          <span className="text-xs text-slate-400">کلید میزبان: {session.hostToken.slice(0, 8)}...</span>
+          <h2 className="font-extrabold text-base text-amber-300">{t('کنترل جریان بازی', 'Host Controls')}</h2>
+          <div className="flex items-center gap-2">
+            {/* Room Content Language Switch */}
+            <div className="inline-flex items-center gap-1 rounded-xl bg-surface-800 border border-white/10 p-1">
+              <Globe className="w-3.5 h-3.5 text-slate-400 mx-1" />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleRoomLanguageChange('fa')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                  roomLanguage === 'fa' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-white/5'
+                }`}
+              >
+                فارسی
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleRoomLanguageChange('en')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                  roomLanguage === 'en' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-white/5'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-400 hidden sm:inline">
+              PIN: {session.hostToken.slice(0, 8)}...
+            </span>
+          </div>
         </div>
 
         {/* Turn Selector for Games 3, 4, 5 */}
         {isTurnGame && (
           <div className="rounded-2xl bg-surface-800 border border-white/10 p-3 flex flex-wrap items-center gap-2">
-            <label className="text-xs font-bold text-slate-300 shrink-0">انتخاب نوبت بعدی:</label>
+            <label className="text-xs font-bold text-slate-300 shrink-0">
+              {t('انتخاب نوبت بعدی:', 'Next turn player:')}
+            </label>
             <select
               value={selectedTurnPlayerId}
               onChange={(e) => setSelectedTurnPlayerId(e.target.value)}
               className="flex-1 min-w-[160px] h-11 rounded-xl bg-surface-900 border border-white/15 px-3 text-sm font-bold text-white"
             >
               {players.length === 0 ? (
-                <option value="">هنوز بازیکنی وارد نشده</option>
+                <option value="">{t('هنوز بازیکنی وارد نشده', 'No players joined yet')}</option>
               ) : (
                 players.map((p) => {
                   const fam = families.find((f) => f.id === p.family_id);
@@ -530,8 +664,98 @@ export function HostPage() {
               className="h-11 px-3 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-200 font-bold text-xs flex items-center gap-1.5"
             >
               <RefreshCw className="w-4 h-4" />
-              نفر بعدی
+              {t('نفر بعدی', 'Next Player')}
             </button>
+          </div>
+        )}
+
+        {/* Next Question Preview / Swap / Pick (hidden in TV Mode so guests don't see spoilers!) */}
+        {!tvMode && PREVIEW_GAMES.has(room.current_game) && (
+          <div className="rounded-2xl bg-surface-800/90 border border-indigo-400/35 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-indigo-300">
+                <Eye className="w-4 h-4" />
+                <span>{t('پیش‌نمایش سوال بعدی (مخصوص میزبان)', 'Next Question Preview (Host only)')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleShuffleQueued}
+                disabled={previewItems.length <= 1 || previewLoading}
+                className="h-8 px-3 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-200 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                {t('تعویض تصادفی', 'Shuffle')}
+              </button>
+            </div>
+
+            {previewLoading ? (
+              <div className="flex items-center gap-2 text-xs text-slate-400 py-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                {t('در حال بارگذاری سوالات...', 'Loading questions...')}
+              </div>
+            ) : queuedItem ? (
+              <div className="space-y-2">
+                <div className="rounded-xl bg-surface-900 border border-white/10 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span>
+                      {room.current_game === 1
+                        ? getQuizCategoryLabel(queuedItem.category ?? undefined, lang)
+                        : gameMeta.shortTitle}
+                    </span>
+                    <span className={queuedItem.used ? 'text-amber-300' : 'text-emerald-300'}>
+                      {queuedItem.used ? t('قبلاً پرسیده شده', 'Already played') : t('جدید', 'Unused')}
+                    </span>
+                  </div>
+                  <div className="font-bold text-sm leading-relaxed text-white">
+                    {formatItemSummary(queuedItem)}
+                  </div>
+                  {room.current_game === 1 && Array.isArray(queuedItem.content.options) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                      {(queuedItem.content.options as string[]).map((opt, idx) => {
+                        const isCorrect = Number(queuedItem.content.correct_index) === idx;
+                        return (
+                          <div
+                            key={idx}
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between ${
+                              isCorrect
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                                : 'bg-surface-800 text-slate-300 border border-white/5'
+                            }`}
+                          >
+                            <span className="truncate">{opt}</span>
+                            {isCorrect && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 ms-1" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {room.current_game === 2 && (
+                    <div className="text-xs font-bold text-emerald-300">
+                      {t('جواب دقیق:', 'Exact answer:')}{' '}
+                      {fmtNum(String(queuedItem.content.correct_number ?? ''))}{' '}
+                      {String(queuedItem.content.unit ?? '')}
+                    </div>
+                  )}
+                </div>
+
+                <select
+                  value={queuedItemId}
+                  onChange={(e) => setQueuedItemId(e.target.value)}
+                  className="w-full h-10 rounded-xl bg-surface-900 border border-white/15 px-3 text-xs font-bold text-slate-200"
+                >
+                  {previewItems.map((it, idx) => (
+                    <option key={it.id} value={it.id}>
+                      {it.used ? '✓ ' : ''}
+                      {fmtNum(idx + 1)}. {formatItemSummary(it).slice(0, 75)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="text-xs text-slate-400">
+                {t('هیچ سوال فعالی برای این زبان پیدا نشد.', 'No active questions found for this language.')}
+              </div>
+            )}
           </div>
         )}
 
@@ -539,7 +763,9 @@ export function HostPage() {
         {[1, 2, 4, 6, 7].includes(room.current_game) && (
           <div className="rounded-2xl bg-surface-800 border border-white/10 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold text-slate-300">زمان این مرحله (ثانیه):</label>
+              <label className="text-xs font-bold text-slate-300">
+                {t('زمان این مرحله (ثانیه):', 'Timer for this round (seconds):')}
+              </label>
               <div className="flex items-center gap-1.5">
                 <input
                   type="number"
@@ -553,7 +779,7 @@ export function HostPage() {
                   }}
                   className="w-20 h-9 rounded-xl bg-surface-900 border border-white/15 px-2 text-center text-sm font-extrabold text-amber-300"
                 />
-                <span className="text-xs text-slate-400">ثانیه</span>
+                <span className="text-xs text-slate-400">{t('ثانیه', 's')}</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -570,7 +796,7 @@ export function HostPage() {
                         : 'bg-surface-900 text-slate-300 hover:bg-surface-700 border border-white/10'
                     }`}
                   >
-                    {toPersianDigits(sec)} ثانیه
+                    {fmtNum(sec)} {t('ثانیه', 's')}
                   </button>
                 );
               })}
@@ -579,14 +805,15 @@ export function HostPage() {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {/* Start Round / Next Question */}
           <button
             type="button"
             disabled={busy}
             onClick={() =>
               hostAdvance('start_round', {
                 game: room.current_game,
+                language: roomLanguage,
                 active_player_id: isTurnGame ? selectedTurnPlayerId : undefined,
+                item_id: PREVIEW_GAMES.has(room.current_game) && queuedItemId ? queuedItemId : undefined,
                 duration_sec: [1, 2, 4, 6, 7].includes(room.current_game)
                   ? gameDurations[room.current_game]
                   : undefined,
@@ -595,10 +822,9 @@ export function HostPage() {
             className="btn-touch bg-emerald-500 hover:bg-emerald-400 text-slate-950"
           >
             <Play className="w-5 h-5" />
-            شروع سوال / مرحله بعد
+            {t('شروع سوال / مرحله بعد', 'Start / Next Question')}
           </button>
 
-          {/* Game 3 Specific: Success / Fail */}
           {room.current_game === 3 && room.phase === 'ACTIVE' && room.round_meta.step === 'ACTING' ? (
             <>
               <button
@@ -608,7 +834,7 @@ export function HostPage() {
                 className="btn-touch bg-emerald-600 hover:bg-emerald-500 border-2 border-emerald-300/60"
               >
                 <CheckCircle2 className="w-5 h-5" />
-                درست گفتند!
+                {t('درست گفتند!', 'Correct!')}
               </button>
               <button
                 type="button"
@@ -617,7 +843,7 @@ export function HostPage() {
                 className="btn-touch bg-rose-600 hover:bg-rose-500 border-2 border-rose-300/60"
               >
                 <XCircle className="w-5 h-5" />
-                وقت تمام / رد شد
+                {t('وقت تمام / رد شد', "Time's Up / Skip")}
               </button>
             </>
           ) : room.current_game === 3 && room.phase === 'ACTIVE' && room.round_meta.step === 'PICK_DIFFICULTY' ? (
@@ -626,7 +852,7 @@ export function HostPage() {
               disabled
               className="btn-touch bg-surface-700 text-slate-300 text-sm"
             >
-              منتظر انتخاب سختی توسط بازیگر...
+              {t('منتظر انتخاب سختی توسط بازیگر...', 'Waiting for actor to pick difficulty...')}
             </button>
           ) : room.current_game === 4 && room.phase === 'ACTIVE' ? (
             <>
@@ -637,7 +863,7 @@ export function HostPage() {
                 className="btn-touch bg-emerald-600 hover:bg-emerald-500 border-2 border-emerald-300/60"
               >
                 <CheckCircle2 className="w-5 h-5" />
-                درست گفت! (+۲۰)
+                {t('درست گفت! (+۲۰)', 'Correct! (+20)')}
               </button>
               <button
                 type="button"
@@ -646,7 +872,7 @@ export function HostPage() {
                 className="btn-touch bg-rose-600 hover:bg-rose-500 border-2 border-rose-300/60"
               >
                 <XCircle className="w-5 h-5" />
-                نتونست / رد شد
+                {t('نتونست / رد شد', 'Missed / Skip')}
               </button>
             </>
           ) : room.current_game === 5 && room.phase === 'ACTIVE' ? (
@@ -657,7 +883,7 @@ export function HostPage() {
               className="btn-touch bg-orange-500 hover:bg-orange-400 text-slate-950"
             >
               <Vote className="w-5 h-5" />
-              شروع رأی‌گیری
+              {t('شروع رأی‌گیری', 'Start Voting')}
             </button>
           ) : (
             <button
@@ -667,7 +893,7 @@ export function HostPage() {
               className="btn-touch bg-sky-500 hover:bg-sky-400 text-slate-950"
             >
               <Eye className="w-5 h-5" />
-              نمایش جواب و امتیاز
+              {t('نمایش جواب و امتیاز', 'Reveal & Score')}
             </button>
           )}
 
@@ -678,7 +904,7 @@ export function HostPage() {
             className="btn-touch bg-indigo-600 hover:bg-indigo-500"
           >
             <Trophy className="w-5 h-5" />
-            جدول امتیازات
+            {t('جدول امتیازات', 'Leaderboard')}
           </button>
 
           <button
@@ -688,7 +914,7 @@ export function HostPage() {
             className="btn-touch bg-amber-400 hover:bg-amber-300 text-slate-950"
           >
             <Crown className="w-5 h-5" />
-            سکوی قهرمانی (پایان)
+            {t('سکوی قهرمانی (پایان)', 'Final Podium')}
           </button>
 
           <button
@@ -698,7 +924,7 @@ export function HostPage() {
             className="btn-touch bg-surface-700 hover:bg-surface-800 text-sm"
           >
             <RotateCcw className="w-4 h-4" />
-            بازگشت به لابی
+            {t('بازگشت به لابی', 'Back to Lobby')}
           </button>
         </div>
       </div>
@@ -706,9 +932,11 @@ export function HostPage() {
       {/* Game Selector */}
       {!tvMode && (
         <div className="card-panel space-y-3">
-          <h2 className="font-extrabold text-base text-white">انتخاب بازی (۱ تا ۷)</h2>
+          <h2 className="font-extrabold text-base text-white">
+            {t('انتخاب بازی (۱ تا ۷)', 'Select Game (1–7)')}
+          </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {GAME_LIST.map((g) => {
+            {gameList.map((g) => {
               const active = room.current_game === g.id;
               return (
                 <button
@@ -716,7 +944,7 @@ export function HostPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => hostAdvance('select_game', { game: g.id as GameNumber })}
-                  className={`min-h-[68px] rounded-2xl p-3 text-right border-2 transition-all ${
+                  className={`min-h-[68px] rounded-2xl p-3 text-start border-2 transition-all ${
                     active
                       ? `bg-gradient-to-br ${g.accent} border-white/60 shadow-xl`
                       : 'bg-surface-800 border-white/10 hover:border-white/30'
@@ -724,7 +952,7 @@ export function HostPage() {
                 >
                   <div className="text-xl">{g.emoji}</div>
                   <div className="font-extrabold text-sm mt-1">
-                    {toPersianDigits(g.order)}. {g.shortTitle}
+                    {fmtNum(g.order)}. {g.shortTitle}
                   </div>
                 </button>
               );
@@ -739,14 +967,14 @@ export function HostPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-extrabold text-base flex items-center gap-2">
               <Users className="w-5 h-5 text-sky-400" />
-              خانواده‌ها و بازیکنان ({toPersianDigits(players.length)} نفر)
+              {t('خانواده‌ها و بازیکنان', 'Families & Players')} ({fmtNum(players.length)})
             </h2>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={addRoomFamily}
                 onChange={(e) => setAddRoomFamily(e.target.value)}
-                placeholder="افزودن خانواده..."
+                placeholder={t('افزودن خانواده...', 'Add family...')}
                 className="h-10 rounded-xl bg-surface-800 border border-white/15 px-3 text-sm text-white"
               />
               <button
@@ -755,7 +983,7 @@ export function HostPage() {
                 className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm flex items-center gap-1"
               >
                 <Plus className="w-4 h-4" />
-                افزودن
+                {t('افزودن', 'Add')}
               </button>
             </div>
           </div>
@@ -767,21 +995,23 @@ export function HostPage() {
                   <div className="flex items-center gap-2 font-extrabold text-sm">
                     <span className="w-3 h-3 rounded-full" style={{ backgroundColor: family.color }} />
                     <span>{family.name}</span>
-                    <span className="text-xs text-slate-400">({toPersianDigits(members.length)})</span>
+                    <span className="text-xs text-slate-400">({fmtNum(members.length)})</span>
                   </div>
                   {members.length === 0 && (
                     <button
                       type="button"
                       onClick={() => handleManageFamily('remove', undefined, family.id)}
                       className="text-rose-400 hover:text-rose-300"
-                      title="حذف خانواده"
+                      title={t('حذف خانواده', 'Remove family')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
                 {members.length === 0 ? (
-                  <p className="text-xs text-slate-500">هنوز کسی در این خانواده عضو نشده.</p>
+                  <p className="text-xs text-slate-500">
+                    {t('هنوز کسی در این خانواده عضو نشده.', 'No members joined yet.')}
+                  </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {members.map((m) => (
@@ -789,7 +1019,7 @@ export function HostPage() {
                         key={m.id}
                         className="rounded-lg bg-surface-900 border border-white/10 px-2.5 py-1 text-xs font-bold"
                       >
-                        {m.name} • {toPersianDigits(m.score)}
+                        {m.name} • {fmtNum(m.score)}
                       </span>
                     ))}
                   </div>

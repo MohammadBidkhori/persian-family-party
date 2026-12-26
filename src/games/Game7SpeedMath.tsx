@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Zap, XCircle } from 'lucide-react';
 import type { Player, Room, Submission } from '../types/game';
-import { normalizeDigits, toPersianDigits } from '../lib/persian';
+import { normalizeDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { TimerBar } from '../components/TimerBar';
 
 interface Game7SpeedMathProps {
@@ -13,12 +14,6 @@ interface Game7SpeedMathProps {
   onSubmit?: (payload: Record<string, unknown>) => Promise<void>;
 }
 
-const OP_LABELS: Record<string, string> = {
-  add: 'جمع سریع',
-  sub: 'تفریق سریع',
-  mul: 'ضرب سریع',
-};
-
 export function Game7SpeedMath({
   room,
   myPlayer,
@@ -27,6 +22,7 @@ export function Game7SpeedMath({
   isDisplayOnly = false,
   onSubmit,
 }: Game7SpeedMathProps) {
+  const { t, fmtNum } = useI18n();
   const [value, setValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -35,6 +31,12 @@ export function Game7SpeedMath({
   const meta = room.round_meta;
   const durationSec = meta.duration_sec ?? 15;
   const myProblem = myPlayer ? meta.problems?.[myPlayer.id] : undefined;
+
+  const opLabels: Record<string, string> = {
+    add: t('جمع سریع', 'Quick Add'),
+    sub: t('تفریق سریع', 'Quick Subtract'),
+    mul: t('ضرب سریع', 'Quick Multiply'),
+  };
 
   useEffect(() => {
     setValue('');
@@ -51,7 +53,7 @@ export function Game7SpeedMath({
     if (isDisplayOnly || mySubmission || submitting || !onSubmit) return;
     const normalized = normalizeDigits(value).replace(/,/g, '');
     if (!normalized || !/^-?\d+$/.test(normalized)) {
-      setLocalError('لطفاً فقط عدد صحیح وارد کنید');
+      setLocalError(t('لطفاً فقط عدد صحیح وارد کنید', 'Please enter a whole number'));
       return;
     }
     setLocalError(null);
@@ -67,11 +69,17 @@ export function Game7SpeedMath({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">⚡</div>
-        <h2 className="text-2xl font-extrabold text-cyan-300">ریاضی سرعتی (۱۵ ثانیه)</h2>
+        <h2 className="text-2xl font-extrabold text-cyan-300">{t('ریاضی سرعتی (۱۵ ثانیه)', 'Speed Math (15s)')}</h2>
         <p className="text-slate-300 text-sm leading-7">
-          برای هر بازیکن یک مسئله‌ی <strong>متفاوت</strong> (جمع دورقمی، تفریق یا ضرب ساده) میاد!
+          {t(
+            'برای هر بازیکن یک مسئله‌ی متفاوت (جمع دورقمی، تفریق یا ضرب ساده) میاد!',
+            'Every player gets a unique mental math problem (add, subtract, or multiply)!'
+          )}
           <br />
-          فقط <span className="font-bold text-amber-300">۱۵ ثانیه</span> فرصت داری! جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!
+          {t(
+            'جواب درست ۱۰ امتیاز + تا ۵ امتیاز سرعت!',
+            'Correct = +10 pts + up to +5 speed bonus!'
+          )}
         </p>
       </div>
     );
@@ -97,19 +105,20 @@ export function Game7SpeedMath({
               <XCircle className="w-12 h-12 text-rose-400 mx-auto" />
             )}
             <div dir="ltr" className="text-2xl font-extrabold text-white tabular-nums">
-              {toPersianDigits(myProblem.expr)} = {toPersianDigits(myProblem.answer)}
+              {fmtNum(myProblem.expr)} = {fmtNum(myProblem.answer)}
             </div>
             {mySubmission ? (
               <div className="text-sm font-bold text-slate-200">
-                جواب شما: <span className="text-amber-300">{toPersianDigits(String(mySubmission.payload.answer))}</span>
+                {t('جواب شما:', 'Your answer:')}{' '}
+                <span className="text-amber-300">{fmtNum(String(mySubmission.payload.answer))}</span>
                 {iGotRight && (
-                  <span className="text-emerald-300 mr-2">
-                    (+{toPersianDigits(mySubmission.points_awarded)} امتیاز!)
+                  <span className="text-emerald-300 ms-2">
+                    (+{fmtNum(mySubmission.points_awarded)} {t('امتیاز!', 'pts!')})
                   </span>
                 )}
               </div>
             ) : (
-              <div className="text-sm font-bold text-rose-300">پاسخی ثبت نکردی!</div>
+              <div className="text-sm font-bold text-rose-300">{t('پاسخی ثبت نکردی!', 'No answer submitted!')}</div>
             )}
           </div>
         )}
@@ -118,15 +127,20 @@ export function Game7SpeedMath({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-extrabold text-cyan-300">
               <Zap className="w-5 h-5" />
-              سریع‌ترین پاسخ‌های درست
+              {t('سریع‌ترین پاسخ‌های درست', 'Fastest Correct Answers')}
             </div>
             <span className="text-xs font-bold text-slate-400">
-              {toPersianDigits(correctCount)} از {toPersianDigits(totalSubmitted)} درست
+              {t(
+                `${fmtNum(correctCount)} از ${fmtNum(totalSubmitted)} درست`,
+                `${fmtNum(correctCount)} / ${fmtNum(totalSubmitted)} correct`
+              )}
             </span>
           </div>
 
           {scorers.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-4">این دور کسی جواب درست نداد!</p>
+            <p className="text-sm text-slate-400 text-center py-4">
+              {t('این دور کسی جواب درست نداد!', 'No correct answers this round!')}
+            </p>
           ) : (
             <div className="space-y-2">
               {scorers.map((entry, idx) => (
@@ -136,15 +150,15 @@ export function Game7SpeedMath({
                 >
                   <div className="min-w-0">
                     <div className="font-bold truncate">
-                      {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${toPersianDigits(idx + 1)}.`}{' '}
+                      {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${fmtNum(idx + 1)}.`}{' '}
                       {entry.name}
                     </div>
-                    <div dir="ltr" className="text-xs text-slate-400 text-right tabular-nums">
-                      {toPersianDigits(entry.expr)} = {toPersianDigits(entry.answer)}
+                    <div dir="ltr" className="text-xs text-slate-400 text-start tabular-nums">
+                      {fmtNum(entry.expr)} = {fmtNum(entry.answer)}
                     </div>
                   </div>
                   <div className="font-extrabold text-emerald-300 text-lg shrink-0">
-                    +{toPersianDigits(entry.points)}
+                    +{fmtNum(entry.points)}
                   </div>
                 </div>
               ))}
@@ -155,15 +169,16 @@ export function Game7SpeedMath({
     );
   }
 
-  // ACTIVE phase
   return (
     <div className="space-y-4 animate-pop-in">
       <div className="card-panel space-y-4 border-2 border-cyan-500/50">
         <div className="flex items-center justify-between gap-2">
           <span className="rounded-full bg-cyan-500/20 border border-cyan-400/40 px-3 py-1 text-xs font-bold text-cyan-200">
-            {myProblem ? OP_LABELS[myProblem.op] ?? 'ریاضی سرعتی' : 'ریاضی سرعتی'}
+            {myProblem ? opLabels[myProblem.op] ?? t('ریاضی سرعتی', 'Speed Math') : t('ریاضی سرعتی', 'Speed Math')}
           </span>
-          <span className="text-xs text-amber-300 font-bold">⚡ {toPersianDigits(durationSec)} ثانیه</span>
+          <span className="text-xs text-amber-300 font-bold">
+            ⚡ {fmtNum(durationSec)} {t('ثانیه', 's')}
+          </span>
         </div>
 
         <TimerBar timerEndsAt={room.timer_ends_at} durationSec={durationSec} offsetMs={offsetMs} size="large" />
@@ -172,18 +187,23 @@ export function Game7SpeedMath({
           <div className="text-center space-y-2 py-6">
             <div className="text-5xl">🧠⚡</div>
             <h3 className="text-2xl md:text-3xl font-extrabold text-white">
-              هر نفر در حال حل مسئله‌ی اختصاصی خودش است!
+              {t('هر نفر در حال حل مسئله‌ی اختصاصی خودش است!', 'Each player is solving their own unique problem!')}
             </h3>
-            <p className="text-sm text-cyan-200 font-bold">جمع دورقمی، تفریق یا ضرب ساده — فقط ۱۵ ثانیه!</p>
+            <p className="text-sm text-cyan-200 font-bold">
+              {t(
+                `جمع دورقمی، تفریق یا ضرب ساده — فقط ${fmtNum(durationSec)} ثانیه!`,
+                `Add, subtract, or multiply — only ${fmtNum(durationSec)} seconds!`
+              )}
+            </p>
           </div>
         ) : !myProblem ? (
           <div className="text-center text-slate-300 font-bold py-6">
-            در این دور مسئله‌ای برای شما ساخته نشده است.
+            {t('در این دور مسئله‌ای برای شما ساخته نشده است.', 'No problem was generated for you this round.')}
           </div>
         ) : (
           <div className="rounded-3xl bg-surface-800 border-2 border-cyan-400/40 py-6 px-4 text-center">
             <div dir="ltr" className="text-4xl sm:text-5xl font-extrabold text-white tracking-wider tabular-nums">
-              {toPersianDigits(myProblem.expr)} = ?
+              {fmtNum(myProblem.expr)} = ?
             </div>
           </div>
         )}
@@ -194,9 +214,14 @@ export function Game7SpeedMath({
           <div className="card-panel text-center space-y-2 border-emerald-400/40 bg-emerald-500/10">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
             <div className="text-xl font-extrabold text-emerald-300">
-              جواب {toPersianDigits(String(mySubmission.payload.answer))} ثبت شد!
+              {t(
+                `جواب ${fmtNum(String(mySubmission.payload.answer))} ثبت شد!`,
+                `Answer ${fmtNum(String(mySubmission.payload.answer))} locked in!`
+              )}
             </div>
-            <p className="text-sm text-slate-300">منتظر اعلام نتیجه توسط میزبان باش...</p>
+            <p className="text-sm text-slate-300">
+              {t('منتظر اعلام نتیجه توسط میزبان باش...', 'Waiting for the host to reveal...')}
+            </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="card-panel space-y-3">
@@ -207,7 +232,7 @@ export function Game7SpeedMath({
               dir="ltr"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="جواب؟"
+              placeholder={t('جواب؟', 'Answer?')}
               className="input-touch text-center text-3xl font-extrabold tracking-wider"
               autoComplete="off"
             />
@@ -217,7 +242,7 @@ export function Game7SpeedMath({
               disabled={submitting}
               className="btn-touch w-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xl"
             >
-              {submitting ? 'در حال ثبت...' : 'ثبت جواب'}
+              {submitting ? t('در حال ثبت...', 'Submitting...') : t('ثبت جواب', 'Submit Answer')}
             </button>
           </form>
         )

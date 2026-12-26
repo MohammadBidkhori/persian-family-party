@@ -18,7 +18,7 @@ interface UseRoomRealtimeResult {
 }
 
 const ROOM_COLUMNS =
-  'id,code,status,current_game,phase,current_item_id,round_number,timer_ends_at,active_family_id,active_player_id,used_item_ids,round_meta,created_at,updated_at';
+  'id,code,language,status,current_game,phase,current_item_id,round_number,timer_ends_at,active_family_id,active_player_id,used_item_ids,round_meta,created_at,updated_at';
 
 const PLAYER_COLUMNS = 'id,room_id,family_id,name,score,is_connected,created_at';
 

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowRight, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
+import { Activity, ArrowRight, ArrowLeft, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { toPersianDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
+import { LanguageToggle } from '../components/LanguageToggle';
 
 interface TestResult {
   restLatencyMs: number | null;
@@ -14,6 +15,7 @@ interface TestResult {
 }
 
 export function TestConnectionPage() {
+  const { isRtl, t, fmtNum } = useI18n();
   const [result, setResult] = useState<TestResult>({
     restLatencyMs: null,
     realtimeLatencyMs: null,
@@ -31,7 +33,7 @@ export function TestConnectionPage() {
         status: 'done',
         restOk: false,
         realtimeOk: false,
-        message: 'متغیرهای محیطی Supabase تنظیم نشده‌اند.',
+        message: t('متغیرهای محیطی Supabase تنظیم نشده‌اند.', 'Supabase environment variables are not configured.'),
       });
       return;
     }
@@ -42,10 +44,9 @@ export function TestConnectionPage() {
       status: 'running',
       restOk: false,
       realtimeOk: false,
-      message: 'در حال بررسی اتصال...',
+      message: t('در حال بررسی اتصال...', 'Checking connection...'),
     });
 
-    // 1. REST Latency Test
     let restMs: number | null = null;
     let restOk = false;
     try {
@@ -57,7 +58,6 @@ export function TestConnectionPage() {
       restOk = false;
     }
 
-    // 2. Realtime Broadcast Round-Trip Test
     let realtimeMs: number | null = null;
     let realtimeOk = false;
     try {
@@ -101,27 +101,36 @@ export function TestConnectionPage() {
       realtimeOk,
       message:
         restOk && realtimeOk
-          ? 'همه چیز عالی است! شبکه برای دورهمی آماده است.'
-          : 'در یکی از تست‌ها مشکلی وجود دارد. اینترنت موبایل یا تنظیمات Supabase را بررسی کنید.',
+          ? t('همه چیز عالی است! شبکه برای دورهمی آماده است.', 'Everything looks great! Ready for the party.')
+          : t(
+              'در یکی از تست‌ها مشکلی وجود دارد. اینترنت موبایل یا تنظیمات Supabase را بررسی کنید.',
+              'One of the checks failed. Check your mobile connection or Supabase settings.'
+            ),
     });
   };
 
   return (
     <div className="min-h-screen max-w-md mx-auto p-4 space-y-5">
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex items-center justify-between pt-2 gap-2">
         <h1 className="text-xl font-extrabold flex items-center gap-2">
           <Activity className="w-6 h-6 text-sky-400" />
-          تست اتصال و تاخیر
+          {t('تست اتصال و تاخیر', 'Connection Test')}
         </h1>
-        <Link to="/" className="text-sm font-bold text-slate-300 flex items-center gap-1 hover:text-white">
-          بازگشت
-          <ArrowRight className="w-4 h-4" />
-        </Link>
+        <div className="flex items-center gap-2">
+          <LanguageToggle />
+          <Link to="/" className="text-sm font-bold text-slate-300 flex items-center gap-1 hover:text-white">
+            {t('بازگشت', 'Back')}
+            {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
+          </Link>
+        </div>
       </div>
 
       <div className="card-panel space-y-4">
         <p className="text-sm text-slate-300 leading-7">
-          قبل از شروع مهمونی، با این صفحه سرعت اتصال به دیتابیس و کانال زنده (Realtime) را روی اینترنت موبایل بررسی کنید.
+          {t(
+            'قبل از شروع مهمونی، با این صفحه سرعت اتصال به دیتابیس و کانال زنده (Realtime) را روی اینترنت موبایل بررسی کنید.',
+            'Before the party, verify database REST and Realtime Broadcast latency on mobile networks.'
+          )}
         </p>
 
         <button
@@ -133,10 +142,10 @@ export function TestConnectionPage() {
           {result.status === 'running' ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
-              در حال تست...
+              {t('در حال تست...', 'Testing...')}
             </>
           ) : (
-            'شروع تست اتصال'
+            t('شروع تست اتصال', 'Run Diagnostics')
           )}
         </button>
 
@@ -149,10 +158,10 @@ export function TestConnectionPage() {
                 ) : (
                   <XCircle className="w-5 h-5 text-rose-400" />
                 )}
-                REST / دیتابیس
+                {t('REST / دیتابیس', 'REST / Database')}
               </div>
               <span className="font-extrabold text-amber-300 tabular-nums">
-                {result.restLatencyMs !== null ? `${toPersianDigits(result.restLatencyMs)} ms` : 'ناموفق'}
+                {result.restLatencyMs !== null ? `${fmtNum(result.restLatencyMs)} ms` : t('ناموفق', 'Failed')}
               </span>
             </div>
 
@@ -166,7 +175,7 @@ export function TestConnectionPage() {
                 Realtime Broadcast
               </div>
               <span className="font-extrabold text-amber-300 tabular-nums">
-                {result.realtimeLatencyMs !== null ? `${toPersianDigits(result.realtimeLatencyMs)} ms` : 'ناموفق'}
+                {result.realtimeLatencyMs !== null ? `${fmtNum(result.realtimeLatencyMs)} ms` : t('ناموفق', 'Failed')}
               </span>
             </div>
 

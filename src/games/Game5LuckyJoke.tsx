@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { CheckCircle2, Laugh, Mic } from 'lucide-react';
 import type { Family, Player, Room, Submission } from '../types/game';
-import { STICKER_RATINGS, toPersianDigits } from '../lib/persian';
+import { getStickerRatings } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { FamilyBadge } from '../components/FamilyBadge';
 
 interface Game5LuckyJokeProps {
@@ -24,10 +25,12 @@ export function Game5LuckyJoke({
   isDisplayOnly = false,
   onSubmit,
 }: Game5LuckyJokeProps) {
+  const { lang, t, fmtNum } = useI18n();
   const [submitting, setSubmitting] = useState(false);
   const meta = room.round_meta;
   const activePlayer = players.find((p) => p.id === room.active_player_id);
   const activeFamily = families.find((f) => f.id === room.active_family_id);
+  const stickers = getStickerRatings(lang);
 
   const isPerformer = Boolean(myPlayer && myPlayer.id === room.active_player_id);
   const isSameFamily = Boolean(myPlayer && myPlayer.family_id === room.active_family_id);
@@ -46,11 +49,14 @@ export function Game5LuckyJoke({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">😂</div>
-        <h2 className="text-2xl font-extrabold text-amber-300">جوک</h2>
+        <h2 className="text-2xl font-extrabold text-amber-300">{t('جوک', 'Stand-Up Joke')}</h2>
         <p className="text-slate-300 text-sm leading-7">
-          نماینده‌ی هر خانواده یک جوک از خودش برای جمع تعریف می‌کنه!
+          {t('نماینده‌ی هر خانواده یک جوک از خودش برای جمع تعریف می‌کنه!', 'Each representative tells their own joke aloud!')}
           <br />
-          اعضای خانواده‌ش نمی‌تونن رأی بدن! بقیه با استیکر از ۱ تا ۵ امتیاز می‌دن.
+          {t(
+            'اعضای خانواده‌ش نمی‌تونن رأی بدن! بقیه با استیکر از ۱ تا ۵ امتیاز می‌دن.',
+            'Your own family cannot vote; everyone else rates with stickers (1–5).'
+          )}
         </p>
       </div>
     );
@@ -62,18 +68,22 @@ export function Game5LuckyJoke({
     return (
       <div className="space-y-4 animate-pop-in">
         <div className="card-panel text-center space-y-3 border-amber-400/50">
-          <div className="text-sm font-bold text-slate-400">نتیجه جوک {activePlayer?.name ?? ''}</div>
+          <div className="text-sm font-bold text-slate-400">
+            {t(`نتیجه جوک ${activePlayer?.name ?? ''}`, `Joke Result for ${activePlayer?.name ?? ''}`)}
+          </div>
           <div className="text-5xl font-extrabold text-amber-300 tabular-nums">
-            +{toPersianDigits(meta.awarded_points ?? 0)}
+            +{fmtNum(meta.awarded_points ?? 0)}
           </div>
           <div className="text-sm text-slate-300">
-            میانگین امتیاز: {toPersianDigits(Number(meta.avg_rating ?? 0).toFixed(2))} از ۵ (
-            {toPersianDigits(meta.total_votes ?? 0)} رأی)
+            {t(
+              `میانگین امتیاز: ${fmtNum(Number(meta.avg_rating ?? 0).toFixed(2))} از ۵ (${fmtNum(meta.total_votes ?? 0)} رأی)`,
+              `Average rating: ${fmtNum(Number(meta.avg_rating ?? 0).toFixed(2))} / 5 (${fmtNum(meta.total_votes ?? 0)} votes)`
+            )}
           </div>
         </div>
 
         <div className="card-panel space-y-2.5">
-          {STICKER_RATINGS.map((s, idx) => {
+          {stickers.map((s, idx) => {
             const count = dist[idx] ?? 0;
             const pct = Math.round((count / maxCount) * 100);
             return (
@@ -85,7 +95,7 @@ export function Game5LuckyJoke({
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="w-8 text-left font-bold text-sm tabular-nums">{toPersianDigits(count)}</span>
+                <span className="w-8 text-end font-bold text-sm tabular-nums">{fmtNum(count)}</span>
               </div>
             );
           })}
@@ -99,7 +109,9 @@ export function Game5LuckyJoke({
       <div className="space-y-4 animate-pop-in">
         <div className="card-panel text-center space-y-2">
           <Laugh className="w-10 h-10 text-amber-300 mx-auto" />
-          <h3 className="text-2xl font-extrabold">جوک {activePlayer?.name ?? ''} چطور بود؟</h3>
+          <h3 className="text-2xl font-extrabold">
+            {t(`جوک ${activePlayer?.name ?? ''} چطور بود؟`, `How was ${activePlayer?.name ?? ''}'s joke?`)}
+          </h3>
           {activeFamily && (
             <div className="flex justify-center">
               <FamilyBadge name={activeFamily.name} color={activeFamily.color} size="sm" />
@@ -109,24 +121,26 @@ export function Game5LuckyJoke({
 
         {isDisplayOnly ? (
           <div className="card-panel text-center font-bold text-slate-300 py-6">
-            بقیه‌ی خانواده‌ها در حال امتیازدهی استیکری هستند...
+            {t('بقیه‌ی خانواده‌ها در حال امتیازدهی استیکری هستند...', 'Other families are voting with stickers...')}
           </div>
         ) : isSameFamily ? (
           <div className="card-panel text-center space-y-2 border-amber-400/40 bg-amber-500/15 py-8">
             <div className="text-4xl">😄</div>
             <div className="text-xl font-extrabold text-amber-300">
-              خانواده‌ی خودتان نمی‌توانند رأی بدهند 😄
+              {t('خانواده‌ی خودتان نمی‌توانند رأی بدهند 😄', 'Your own family cannot vote 😄')}
             </div>
-            <p className="text-sm text-slate-300">منتظر امتیاز بقیه‌ی فامیل باش!</p>
+            <p className="text-sm text-slate-300">
+              {t('منتظر امتیاز بقیه‌ی فامیل باش!', 'Wait for the other families to rate!')}
+            </p>
           </div>
         ) : mySubmission ? (
           <div className="card-panel text-center space-y-2 border-emerald-400/40 bg-emerald-500/10">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-            <div className="text-xl font-extrabold text-emerald-300">امتیازت ثبت شد!</div>
+            <div className="text-xl font-extrabold text-emerald-300">{t('امتیازت ثبت شد!', 'Rating submitted!')}</div>
           </div>
         ) : (
           <div className="grid grid-cols-5 gap-2">
-            {STICKER_RATINGS.map((s) => (
+            {stickers.map((s) => (
               <button
                 key={s.value}
                 type="button"
@@ -135,7 +149,7 @@ export function Game5LuckyJoke({
                 className="min-h-[88px] rounded-2xl bg-surface-800 hover:bg-amber-500/25 border-2 border-white/15 hover:border-amber-400 flex flex-col items-center justify-center gap-1 transition-transform active:scale-95"
               >
                 <span className="text-3xl sm:text-4xl">{s.emoji}</span>
-                <span className="text-xs font-extrabold text-amber-300">{toPersianDigits(s.value)}</span>
+                <span className="text-xs font-extrabold text-amber-300">{fmtNum(s.value)}</span>
               </button>
             ))}
           </div>
@@ -144,22 +158,27 @@ export function Game5LuckyJoke({
     );
   }
 
-  // ACTIVE (TELLING): Performer tells their own joke directly
   return (
     <div className="space-y-4 animate-pop-in">
       {isPerformer && !isDisplayOnly ? (
         <div className="card-panel text-center space-y-3 border-2 border-amber-400 bg-amber-500/10 py-8">
           <Mic className="w-12 h-12 text-amber-300 mx-auto" />
-          <div className="text-2xl font-extrabold text-amber-300">نوبت جوک گفتن توئه!</div>
+          <div className="text-2xl font-extrabold text-amber-300">{t('نوبت جوک گفتن توئه!', "It's your turn to tell a joke!")}</div>
           <p className="text-lg font-bold leading-8 text-white">
-            یک جوک باحال از خودت با صدای بلند برای جمع تعریف کن!
+            {t(
+              'یک جوک باحال از خودت با صدای بلند برای جمع تعریف کن!',
+              'Tell a funny joke of your own aloud to the room!'
+            )}
           </p>
         </div>
       ) : (
         <div className="card-panel text-center space-y-3 py-8">
           <div className="text-5xl">👂</div>
           <h3 className="text-2xl font-extrabold text-white">
-            گوش بدید! {activePlayer?.name ?? 'بازیکن'} داره جوک می‌گه...
+            {t(
+              `گوش بدید! ${activePlayer?.name ?? 'بازیکن'} داره جوک می‌گه...`,
+              `Listen up! ${activePlayer?.name ?? 'Player'} is telling a joke...`
+            )}
           </h3>
           {activeFamily && (
             <div className="flex justify-center">

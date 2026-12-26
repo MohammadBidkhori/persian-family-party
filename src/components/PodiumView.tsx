@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti';
 import { Crown, Trophy, Users } from 'lucide-react';
 import type { Family, Player } from '../types/game';
 import { computeFamilyStandings, computePlayerStandings } from '../lib/scoring';
-import { toPersianDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { FamilyBadge } from './FamilyBadge';
 
 interface PodiumViewProps {
@@ -12,6 +12,7 @@ interface PodiumViewProps {
 }
 
 export function PodiumView({ families, players }: PodiumViewProps) {
+  const { t, fmtNum } = useI18n();
   const familyStandings = computeFamilyStandings(families, players);
   const playerStandings = computePlayerStandings(players, families);
   const top3Players = playerStandings.slice(0, 3);
@@ -36,33 +37,35 @@ export function PodiumView({ families, players }: PodiumViewProps) {
     <div className="space-y-6 animate-pop-in">
       <div className="text-center space-y-2">
         <div className="text-5xl">🎉🏆🎉</div>
-        <h2 className="text-3xl font-extrabold text-amber-300">سکوی قهرمانی</h2>
-        <p className="text-sm text-slate-300">تبریک به همه‌ی بازیکنان و خانواده‌های دوست‌داشتنی!</p>
+        <h2 className="text-3xl font-extrabold text-amber-300">{t('سکوی قهرمانی', 'Final Podium')}</h2>
+        <p className="text-sm text-slate-300">
+          {t('تبریک به همه‌ی بازیکنان و خانواده‌های دوست‌داشتنی!', 'Congratulations to all players and families!')}
+        </p>
       </div>
 
-      {/* Champion Family */}
       {championFamily && (
         <div className="rounded-3xl border-2 border-amber-400/70 bg-gradient-to-br from-amber-500/25 via-surface-800 to-surface-900 p-5 text-center space-y-2 shadow-2xl">
           <div className="inline-flex items-center gap-2 text-amber-300 font-extrabold text-sm">
             <Crown className="w-5 h-5" />
-            خانواده‌ی قهرمان امشب
+            {t('خانواده‌ی قهرمان امشب', 'Champion Family')}
           </div>
           <div className="text-3xl font-extrabold text-white">{championFamily.family.name}</div>
           <div className="text-lg font-bold text-amber-300">
-            میانگین امتیاز: {toPersianDigits(championFamily.averageScore.toFixed(1))}
+            {t('میانگین امتیاز:', 'Average Score:')} {fmtNum(championFamily.averageScore.toFixed(1))}
           </div>
           <div className="text-xs text-slate-300">
-            ({toPersianDigits(championFamily.memberCount)} نفر عضو | مجموع امتیاز:{' '}
-            {toPersianDigits(championFamily.totalScore)})
+            {t(
+              `(${fmtNum(championFamily.memberCount)} نفر عضو | مجموع امتیاز: ${fmtNum(championFamily.totalScore)})`,
+              `(${fmtNum(championFamily.memberCount)} members | Total: ${fmtNum(championFamily.totalScore)})`
+            )}
           </div>
         </div>
       )}
 
-      {/* Top 3 Individual Players */}
       <div className="space-y-3">
         <h3 className="flex items-center gap-2 font-extrabold text-lg text-white">
           <Trophy className="w-5 h-5 text-amber-400" />
-          قهرمانان فردی
+          {t('قهرمانان فردی', 'Top 3 Players')}
         </h3>
         <div className="grid grid-cols-1 gap-2.5">
           {top3Players.map((entry, idx) => {
@@ -88,7 +91,7 @@ export function PodiumView({ families, players }: PodiumViewProps) {
                   </div>
                 </div>
                 <div className="text-2xl font-extrabold text-amber-300 tabular-nums shrink-0">
-                  {toPersianDigits(entry.player.score)}
+                  {fmtNum(entry.player.score)}
                 </div>
               </div>
             );
@@ -96,11 +99,10 @@ export function PodiumView({ families, players }: PodiumViewProps) {
         </div>
       </div>
 
-      {/* All Families Ranked */}
       <div className="space-y-3">
         <h3 className="flex items-center gap-2 font-extrabold text-lg text-white">
           <Users className="w-5 h-5 text-sky-400" />
-          رده‌بندی نهایی خانواده‌ها
+          {t('رده‌بندی نهایی خانواده‌ها', 'Family Rankings')}
         </h3>
         <div className="space-y-2">
           {familyStandings.map((item, idx) => (
@@ -110,7 +112,7 @@ export function PodiumView({ families, players }: PodiumViewProps) {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center font-bold text-xs shrink-0">
-                  {toPersianDigits(idx + 1)}
+                  {fmtNum(idx + 1)}
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -121,12 +123,12 @@ export function PodiumView({ families, players }: PodiumViewProps) {
                     <span className="font-bold truncate">{item.family.name}</span>
                   </div>
                   <div className="text-xs text-slate-400">
-                    {toPersianDigits(item.memberCount)} نفر عضو
+                    {t(`${fmtNum(item.memberCount)} نفر عضو`, `${fmtNum(item.memberCount)} members`)}
                   </div>
                 </div>
               </div>
               <div className="text-xl font-extrabold text-sky-300 tabular-nums shrink-0">
-                {toPersianDigits(item.averageScore.toFixed(1))}
+                {fmtNum(item.averageScore.toFixed(1))}
               </div>
             </div>
           ))}

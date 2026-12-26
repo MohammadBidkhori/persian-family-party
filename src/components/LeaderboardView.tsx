@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Trophy, Users } from 'lucide-react';
 import type { Family, Player } from '../types/game';
 import { computeFamilyStandings, computePlayerStandings } from '../lib/scoring';
-import { toPersianDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { FamilyBadge } from './FamilyBadge';
 
 interface LeaderboardViewProps {
@@ -18,6 +18,7 @@ export function LeaderboardView({
   highlightPlayerId,
   compact = false,
 }: LeaderboardViewProps) {
+  const { t, fmtNum } = useI18n();
   const [tab, setTab] = useState<'families' | 'players'>('families');
   const familyStandings = computeFamilyStandings(families, players);
   const playerStandings = computePlayerStandings(players, families);
@@ -27,10 +28,13 @@ export function LeaderboardView({
       <div className="text-center space-y-1">
         <div className="inline-flex items-center gap-2 text-amber-300 font-extrabold text-2xl">
           <Trophy className="w-7 h-7" />
-          <span>جدول امتیازات</span>
+          <span>{t('جدول امتیازات', 'Leaderboard')}</span>
         </div>
         <p className="text-xs text-slate-400">
-          امتیاز هر خانواده بر اساس میانگین امتیاز اعضا محاسبه می‌شود تا عدالت حفظ شود.
+          {t(
+            'امتیاز هر خانواده بر اساس میانگین امتیاز اعضا محاسبه می‌شود تا عدالت حفظ شود.',
+            'Family score is dynamically averaged across members so every family competes fairly.'
+          )}
         </p>
       </div>
 
@@ -43,7 +47,7 @@ export function LeaderboardView({
           }`}
         >
           <Users className="w-4 h-4" />
-          امتیاز خانواده‌ها
+          {t('امتیاز خانواده‌ها', 'Families')}
         </button>
         <button
           type="button"
@@ -53,7 +57,7 @@ export function LeaderboardView({
           }`}
         >
           <Trophy className="w-4 h-4" />
-          امتیاز فردی
+          {t('امتیاز فردی', 'Players')}
         </button>
       </div>
 
@@ -70,7 +74,7 @@ export function LeaderboardView({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center font-extrabold text-sm shrink-0">
-                  {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : toPersianDigits(idx + 1)}
+                  {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : fmtNum(idx + 1)}
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -81,21 +85,24 @@ export function LeaderboardView({
                     <span className="font-bold text-base truncate">{item.family.name}</span>
                   </div>
                   <div className="text-xs text-slate-400">
-                    {toPersianDigits(item.memberCount)} نفر عضو | مجموع: {toPersianDigits(item.totalScore)}
+                    {t(
+                      `${fmtNum(item.memberCount)} نفر عضو | مجموع: ${fmtNum(item.totalScore)}`,
+                      `${fmtNum(item.memberCount)} members | Total: ${fmtNum(item.totalScore)}`
+                    )}
                   </div>
                 </div>
               </div>
-              <div className="text-left shrink-0">
+              <div className="text-end shrink-0">
                 <div className="text-2xl font-extrabold text-amber-300 tabular-nums">
-                  {toPersianDigits(item.averageScore.toFixed(1))}
+                  {fmtNum(item.averageScore.toFixed(1))}
                 </div>
-                <div className="text-[11px] text-slate-400">میانگین</div>
+                <div className="text-[11px] text-slate-400">{t('میانگین', 'Avg')}</div>
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className={`space-y-2 ${compact ? 'max-h-[340px] overflow-y-auto pl-1' : ''}`}>
+        <div className={`space-y-2 ${compact ? 'max-h-[340px] overflow-y-auto px-1' : ''}`}>
           {playerStandings.slice(0, compact ? 15 : 50).map((entry) => {
             const isMe = entry.player.id === highlightPlayerId;
             return (
@@ -115,11 +122,11 @@ export function LeaderboardView({
                       ? '🥈'
                       : entry.rank === 3
                       ? '🥉'
-                      : toPersianDigits(entry.rank)}
+                      : fmtNum(entry.rank)}
                   </span>
                   <div className="min-w-0 flex flex-col gap-0.5">
                     <span className="font-bold truncate">
-                      {entry.player.name} {isMe ? '(شما)' : ''}
+                      {entry.player.name} {isMe ? t('(شما)', '(You)') : ''}
                     </span>
                     {entry.family && (
                       <FamilyBadge name={entry.family.name} color={entry.family.color} size="sm" />
@@ -127,7 +134,7 @@ export function LeaderboardView({
                   </div>
                 </div>
                 <div className="text-xl font-extrabold text-emerald-300 tabular-nums shrink-0">
-                  {toPersianDigits(entry.player.score)}
+                  {fmtNum(entry.player.score)}
                 </div>
               </div>
             );

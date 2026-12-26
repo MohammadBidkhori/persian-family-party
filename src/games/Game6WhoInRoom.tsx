@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Search, Crown } from 'lucide-react';
 import type { Family, Player, Room, Submission } from '../types/game';
-import { toPersianDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { TimerBar } from '../components/TimerBar';
 import { FamilyBadge } from '../components/FamilyBadge';
 
@@ -24,6 +24,7 @@ export function Game6WhoInRoom({
   isDisplayOnly = false,
   onSubmit,
 }: Game6WhoInRoomProps) {
+  const { t, fmtNum } = useI18n();
   const [search, setSearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -51,11 +52,14 @@ export function Game6WhoInRoom({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">👀</div>
-        <h2 className="text-2xl font-extrabold text-pink-300">کی توی این جمع...؟</h2>
+        <h2 className="text-2xl font-extrabold text-pink-300">{t('کی توی این جمع...؟', 'Who in This Room...?')}</h2>
         <p className="text-slate-300 text-sm leading-7">
-          بخش فینال! اسم کسی که بهش فکر می‌کنی رو انتخاب کن.
+          {t('بخش فینال! اسم کسی که بهش فکر می‌کنی رو انتخاب کن.', 'Finale! Tap the guest who fits best.')}
           <br />
-          هر کسی که با اکثریت هم‌نظر باشه <span className="text-amber-300 font-bold">+۱۵ امتیاز</span> می‌گیره!
+          {t(
+            'هر کسی که با اکثریت هم‌نظر باشه +۱۵ امتیاز می‌گیره!',
+            'Everyone who matches the majority wins +15 points!'
+          )}
         </p>
       </div>
     );
@@ -71,13 +75,13 @@ export function Game6WhoInRoom({
           <p className="text-sm text-slate-300 font-bold">{meta.question}</p>
           <div className="space-y-2 pt-2">
             {winners.length === 0 ? (
-              <div className="text-slate-400">رأیی ثبت نشده است.</div>
+              <div className="text-slate-400">{t('رأیی ثبت نشده است.', 'No votes submitted.')}</div>
             ) : (
               winners.map((w) => (
                 <div key={w.player_id} className="rounded-2xl bg-surface-800 border border-amber-400/40 p-4">
                   <div className="text-3xl font-extrabold text-amber-300">{w.name}</div>
                   <div className="text-sm text-slate-300 font-bold mt-1">
-                    با {toPersianDigits(w.votes)} رأی
+                    {t(`با ${fmtNum(w.votes)} رأی`, `${fmtNum(w.votes)} votes`)}
                   </div>
                 </div>
               ))
@@ -92,8 +96,8 @@ export function Game6WhoInRoom({
               }`}
             >
               {myWon
-                ? 'هم‌نظر اکثریت بودی! +۱۵ امتیاز گرفتی 🎉'
-                : 'نظرت با اکثریت فرق داشت!'}
+                ? t('هم‌نظر اکثریت بودی! +۱۵ امتیاز گرفتی 🎉', 'Matched the majority! +15 pts 🎉')
+                : t('نظرت با اکثریت فرق داشت!', 'Different from the majority!')}
             </div>
           )}
         </div>
@@ -105,7 +109,7 @@ export function Game6WhoInRoom({
     <div className="space-y-4 animate-pop-in">
       <div className="card-panel space-y-4">
         <span className="inline-flex rounded-full bg-pink-500/20 border border-pink-400/40 px-3 py-1 text-xs font-bold text-pink-200">
-          فینال دورهمی
+          {t('فینال دورهمی', 'Party Finale')}
         </span>
         <h3 className={`font-extrabold leading-relaxed ${isDisplayOnly ? 'text-2xl md:text-3xl' : 'text-xl'}`}>
           {meta.question}
@@ -115,30 +119,30 @@ export function Game6WhoInRoom({
 
       {isDisplayOnly ? (
         <div className="card-panel text-center font-bold text-slate-300 py-6">
-          همه در حال انتخاب یکی از مهمانان هستند...
+          {t('همه در حال انتخاب یکی از مهمانان هستند...', 'Everyone is picking a guest...')}
         </div>
       ) : mySubmission ? (
         <div className="card-panel text-center space-y-2 border-emerald-400/40 bg-emerald-500/10">
           <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-          <div className="text-xl font-extrabold text-emerald-300">رأیت ثبت شد!</div>
-          <p className="text-sm text-slate-300">منتظر اعلام نتیجه‌ی فینال باش...</p>
+          <div className="text-xl font-extrabold text-emerald-300">{t('رأیت ثبت شد!', 'Vote submitted!')}</div>
+          <p className="text-sm text-slate-300">{t('منتظر اعلام نتیجه‌ی فینال باش...', 'Waiting for the finale reveal...')}</p>
         </div>
       ) : (
         <div className="card-panel space-y-3">
           {players.length > 8 && (
             <div className="relative">
-              <Search className="w-5 h-5 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-5 h-5 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="جستجوی نام مهمان..."
-                className="input-touch pr-11 text-base"
+                placeholder={t('جستجوی نام مهمان...', 'Search guest name...')}
+                className="input-touch ps-11 text-base"
               />
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pl-1">
+          <div className="grid grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto px-1">
             {filteredPlayers.map((p) => {
               const fam = famMap.get(p.family_id);
               return (

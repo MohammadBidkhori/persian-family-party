@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { VolumeX, CheckCircle2, XCircle, Theater } from 'lucide-react';
 import type { Difficulty, Family, Player, Room } from '../types/game';
-import { DIFFICULTY_LABELS, toPersianDigits } from '../lib/persian';
+import { getDifficultyMeta } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { TimerBar } from '../components/TimerBar';
 import { FamilyBadge } from '../components/FamilyBadge';
 
@@ -24,6 +25,7 @@ export function Game3Pantomime({
   isDisplayOnly = false,
   onAction,
 }: Game3PantomimeProps) {
+  const { lang, t, fmtNum } = useI18n();
   const [submitting, setSubmitting] = useState(false);
   const meta = room.round_meta;
   const activePlayer = players.find((p) => p.id === room.active_player_id);
@@ -46,13 +48,19 @@ export function Game3Pantomime({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">🎭</div>
-        <h2 className="text-2xl font-extrabold text-fuchsia-300">پانتومیم هوشمند</h2>
+        <h2 className="text-2xl font-extrabold text-fuchsia-300">{t('پانتومیم هوشمند', 'Smart Charades')}</h2>
         <p className="text-slate-300 text-sm leading-7">
-          بازیگر سطح سختی (۱۰، ۲۰ یا ۳۰ امتیاز) رو انتخاب می‌کنه.
+          {t('بازیگر سطح سختی (۱۰، ۲۰ یا ۳۰ امتیاز) رو انتخاب می‌کنه.', 'The actor chooses difficulty (10, 20, or 30 pts).')}
           <br />
-          خانواده‌ی بازیگر کلمه رو نمی‌بینند و بقیه‌ی جمع باید ساکت بمونند!
+          {t(
+            'خانواده‌ی بازیگر کلمه رو نمی‌بینند و بقیه‌ی جمع باید ساکت بمونند!',
+            "The actor's family cannot see the word, and everyone else stays quiet!"
+          )}
           <br />
-          تأیید درست یا غلط بودن حدس فقط با میزبان است (بدون رأی‌گیری).
+          {t(
+            'تأیید درست یا غلط بودن حدس فقط با میزبان است (بدون رأی‌گیری).',
+            'Only the host approves whether the guess was correct (no voting).'
+          )}
         </p>
       </div>
     );
@@ -67,7 +75,7 @@ export function Game3Pantomime({
         ) : (
           <XCircle className="w-16 h-16 text-rose-400 mx-auto" />
         )}
-        <div className="text-sm font-bold text-slate-400">کلمه‌ی پانتومیم</div>
+        <div className="text-sm font-bold text-slate-400">{t('کلمه‌ی پانتومیم', 'Charades Word')}</div>
         <div className="text-3xl font-extrabold text-white">{meta.word ?? '—'}</div>
         <div
           className={`rounded-2xl p-4 font-bold ${
@@ -77,28 +85,34 @@ export function Game3Pantomime({
           }`}
         >
           {isSuccess
-            ? `آفرین! ${activeFamily?.name ?? 'خانواده'} درست حدس زد! (+${toPersianDigits(
-                meta.awarded_family_points
-              )} به کل خانواده و +${toPersianDigits(meta.awarded_actor_bonus)} جایزه بازیگر)`
-            : 'وقت تمام شد یا رد شد! امتیازی ثبت نشد.'}
+            ? t(
+                `آفرین! ${activeFamily?.name ?? 'خانواده'} درست حدس زد! (+${fmtNum(
+                  meta.awarded_family_points
+                )} به کل خانواده و +${fmtNum(meta.awarded_actor_bonus)} جایزه بازیگر)`,
+                `Awesome! ${activeFamily?.name ?? 'Family'} got it! (+${fmtNum(
+                  meta.awarded_family_points
+                )} to each member & +${fmtNum(meta.awarded_actor_bonus)} actor bonus)`
+              )
+            : t('وقت تمام شد یا رد شد! امتیازی ثبت نشد.', 'Time ran out or skipped! No points awarded.')}
         </div>
       </div>
     );
   }
 
-  // Step 1: Picking Difficulty
   if (meta.step === 'PICK_DIFFICULTY') {
     if (isActor && !isDisplayOnly) {
       return (
         <div className="space-y-4 animate-pop-in">
           <div className="card-panel text-center space-y-2 border-fuchsia-400/50">
             <Theater className="w-10 h-10 text-fuchsia-300 mx-auto" />
-            <h3 className="text-2xl font-extrabold">نوبت اجرای توئه!</h3>
-            <p className="text-sm text-slate-300">سختی کلمه‌ای که می‌خوای اجرا کنی رو انتخاب کن:</p>
+            <h3 className="text-2xl font-extrabold">{t('نوبت اجرای توئه!', "It's your turn to act!")}</h3>
+            <p className="text-sm text-slate-300">
+              {t('سختی کلمه‌ای که می‌خوای اجرا کنی رو انتخاب کن:', 'Pick your difficulty level:')}
+            </p>
           </div>
           <div className="space-y-3">
             {(['easy', 'medium', 'hard'] as Difficulty[]).map((diff) => {
-              const cfg = DIFFICULTY_LABELS[diff];
+              const cfg = getDifficultyMeta(diff, lang);
               return (
                 <button
                   key={diff}
@@ -109,7 +123,7 @@ export function Game3Pantomime({
                 >
                   <span>{cfg.label}</span>
                   <span className="rounded-xl bg-black/20 px-3 py-1 text-white text-base">
-                    {toPersianDigits(cfg.points)} امتیاز
+                    {fmtNum(cfg.points)} {t('امتیاز', 'pts')}
                   </span>
                 </button>
               );
@@ -123,7 +137,10 @@ export function Game3Pantomime({
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">🎭</div>
         <h3 className="text-xl font-extrabold">
-          {activePlayer?.name ?? 'بازیکن'} در حال انتخاب سختی کلمه است...
+          {t(
+            `${activePlayer?.name ?? 'بازیکن'} در حال انتخاب سختی کلمه است...`,
+            `${activePlayer?.name ?? 'Actor'} is picking difficulty...`
+          )}
         </h3>
         {activeFamily && (
           <div className="flex justify-center">
@@ -134,15 +151,14 @@ export function Game3Pantomime({
     );
   }
 
-  // Step 2: ACTING (90 seconds countdown)
-  const diffCfg = DIFFICULTY_LABELS[meta.difficulty ?? 'easy'];
+  const diffCfg = getDifficultyMeta(meta.difficulty, lang);
 
   return (
     <div className="space-y-4 animate-pop-in">
       <div className="card-panel space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-300">بازیگر:</span>
+            <span className="font-bold text-slate-300">{t('بازیگر:', 'Actor:')}</span>
             <span className="font-extrabold text-white">{activePlayer?.name ?? '—'}</span>
           </div>
           {activeFamily && <FamilyBadge name={activeFamily.name} color={activeFamily.color} size="sm" />}
@@ -153,40 +169,56 @@ export function Game3Pantomime({
       {isDisplayOnly ? (
         <div className="card-panel text-center space-y-3 py-8 border-fuchsia-400/40">
           <div className="text-lg font-bold text-fuchsia-300">
-            پانتومیم در حال اجرا ({diffCfg.label} - {toPersianDigits(diffCfg.points)} امتیاز)
+            {t(
+              `پانتومیم در حال اجرا (${diffCfg.label} - ${fmtNum(diffCfg.points)} امتیاز)`,
+              `Charades in progress (${diffCfg.label} - ${fmtNum(diffCfg.points)} pts)`
+            )}
           </div>
           <p className="text-2xl font-extrabold text-white">
-            {activeFamily?.name ?? 'خانواده'} با صدای بلند حدس بزنید!
+            {t(
+              `${activeFamily?.name ?? 'خانواده'} با صدای بلند حدس بزنید!`,
+              `${activeFamily?.name ?? 'Family'}, shout your guesses aloud!`
+            )}
           </p>
-          <p className="text-sm text-rose-300 font-bold">کلمه فقط روی گوشی بازیگر و خانواده‌های دیگر نمایش داده می‌شود.</p>
+          <p className="text-sm text-rose-300 font-bold">
+            {t(
+              'کلمه فقط روی گوشی بازیگر و خانواده‌های دیگر نمایش داده می‌شود.',
+              'The word is only shown to the actor and other families.'
+            )}
+          </p>
         </div>
       ) : isActor ? (
         <div className="card-panel text-center space-y-3 border-2 border-fuchsia-400 bg-fuchsia-500/15 py-8">
           <div className="text-sm font-bold text-fuchsia-200">
-            کلمه‌ی تو ({diffCfg.label} - {toPersianDigits(diffCfg.points)} امتیاز):
+            {t(
+              `کلمه‌ی تو (${diffCfg.label} - ${fmtNum(diffCfg.points)} امتیاز):`,
+              `Your word (${diffCfg.label} - ${fmtNum(diffCfg.points)} pts):`
+            )}
           </div>
           <div className="text-4xl font-extrabold text-white leading-snug">{meta.word}</div>
-          <p className="text-sm text-slate-300">بدون صحبت کردن اجراش کن!</p>
+          <p className="text-sm text-slate-300">{t('بدون صحبت کردن اجراش کن!', 'Act it out without talking!')}</p>
         </div>
       ) : isActorFamily ? (
         <div className="card-panel text-center space-y-3 border-2 border-amber-400 bg-amber-500/15 py-10">
           <div className="text-5xl">🗣️</div>
-          <div className="text-2xl font-extrabold text-amber-300">نوبت خانواده‌ی شماست!</div>
+          <div className="text-2xl font-extrabold text-amber-300">
+            {t('نوبت خانواده‌ی شماست!', "It's your family's turn!")}
+          </div>
           <p className="text-lg font-bold text-white leading-relaxed">
-            کلمه برای شما پنهان است. با صدای بلند حدس بزنید!
+            {t('کلمه برای شما پنهان است. با صدای بلند حدس بزنید!', 'Word is hidden for you. Shout your guesses aloud!')}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="rounded-2xl bg-rose-600 border-2 border-rose-300 p-4 text-center flex items-center justify-center gap-2 font-extrabold text-xl shadow-xl">
             <VolumeX className="w-7 h-7 shrink-0" />
-            <span>ساکت! لو ندید 🤫</span>
+            <span>{t('ساکت! لو ندید 🤫', "Shhh! Don't spoil it 🤫")}</span>
           </div>
           <div className="card-panel text-center space-y-2 py-8">
-            <div className="text-sm font-bold text-slate-400">کلمه‌ی پانتومیم:</div>
+            <div className="text-sm font-bold text-slate-400">{t('کلمه‌ی پانتومیم:', 'Charades word:')}</div>
             <div className="text-3xl font-extrabold text-white">{meta.word}</div>
             <div className="text-xs text-slate-400">
-              سطح {diffCfg.label} ({toPersianDigits(diffCfg.points)} امتیاز)
+              {t(`سطح ${diffCfg.label} (${fmtNum(diffCfg.points)} امتیاز)`, `${diffCfg.label} (${fmtNum(diffCfg.points)} pts)`)}
             </div>
           </div>
         </div>

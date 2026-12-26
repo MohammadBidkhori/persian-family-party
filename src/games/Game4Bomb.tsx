@@ -1,6 +1,6 @@
 import { Bomb } from 'lucide-react';
 import type { Family, Player, Room, Submission } from '../types/game';
-import { toPersianDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { TimerBar } from '../components/TimerBar';
 import { FamilyBadge } from '../components/FamilyBadge';
 
@@ -22,6 +22,7 @@ export function Game4Bomb({
   offsetMs,
   isDisplayOnly = false,
 }: Game4BombProps) {
+  const { t, fmtNum } = useI18n();
   const meta = room.round_meta;
   const activePlayer = players.find((p) => p.id === room.active_player_id);
   const activeFamily = families.find((f) => f.id === room.active_family_id);
@@ -31,19 +32,27 @@ export function Game4Bomb({
     return (
       <div className="card-panel text-center space-y-3 animate-pop-in">
         <div className="text-5xl">💣</div>
-        <h2 className="text-2xl font-extrabold text-orange-300">اسم فامیل</h2>
+        <h2 className="text-2xl font-extrabold text-orange-300">{t('اسم فامیل', 'Name Categories')}</h2>
         <p className="text-slate-300 text-sm leading-7">
-          توی زمان تعیین‌شده با صدای بلند اسم‌ها رو بگو!
+          {t('توی زمان تعیین‌شده با صدای بلند اسم‌ها رو بگو!', 'Shout out matching words aloud before the timer runs out!')}
           <br />
-          اگر میزبان تأیید کنه درست گفتی <span className="text-amber-300 font-bold">+۲۰ امتیاز</span> می‌گیری (بدون رأی‌گیری).
+          {t(
+            'اگر میزبان تأیید کنه درست گفتی +۲۰ امتیاز می‌گیری (بدون رأی‌گیری).',
+            'If the host approves, you earn +20 points (no voting).'
+          )}
         </p>
       </div>
     );
   }
 
-  const promptText = `توی ${toPersianDigits(durationSec)} ثانیه ${toPersianDigits(meta.required_count ?? 3)} تا ${
-    meta.category ?? ''
-  } با حرف «${meta.letter ?? ''}» بگو!`;
+  const promptText = t(
+    `توی ${fmtNum(durationSec)} ثانیه ${fmtNum(meta.required_count ?? 3)} تا ${meta.category ?? ''} با حرف «${
+      meta.letter ?? ''
+    }» بگو!`,
+    `In ${fmtNum(durationSec)}s, name ${fmtNum(meta.required_count ?? 3)} ${meta.category ?? ''} starting with "${
+      meta.letter ?? ''
+    }"!`
+  );
 
   if (room.phase === 'REVEAL') {
     const passed = Boolean(meta.passed);
@@ -52,8 +61,11 @@ export function Game4Bomb({
         <div className="text-5xl">{passed ? '🎉' : '💥'}</div>
         <h3 className={`text-2xl font-extrabold ${passed ? 'text-emerald-300' : 'text-rose-400'}`}>
           {passed
-            ? `قبول شد! +۲۰ امتیاز برای ${activePlayer?.name ?? ''}`
-            : 'وقت تمام شد / رد شد! امتیازی ثبت نشد'}
+            ? t(
+                `قبول شد! +۲۰ امتیاز برای ${activePlayer?.name ?? ''}`,
+                `Passed! +20 pts for ${activePlayer?.name ?? ''}`
+              )
+            : t('وقت تمام شد / رد شد! امتیازی ثبت نشد', 'Time up / Not passed! No points awarded')}
         </h3>
         <p className="text-sm text-slate-300">{promptText}</p>
       </div>
@@ -64,7 +76,7 @@ export function Game4Bomb({
     <div className="space-y-4 animate-pop-in">
       <div className="card-panel text-center space-y-4 border-2 border-orange-500/60 bg-gradient-to-b from-orange-500/20 to-surface-900">
         <div className="flex items-center justify-center gap-2 flex-wrap">
-          <span className="font-bold text-slate-300">نوبت:</span>
+          <span className="font-bold text-slate-300">{t('نوبت:', 'Turn:')}</span>
           <span className="text-xl font-extrabold text-white">{activePlayer?.name ?? '—'}</span>
           {activeFamily && <FamilyBadge name={activeFamily.name} color={activeFamily.color} size="sm" />}
         </div>

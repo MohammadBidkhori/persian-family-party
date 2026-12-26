@@ -7,12 +7,14 @@ import {
   loadPlayerSession,
   savePlayerSession,
 } from '../lib/storage';
-import { GAME_CATALOG, normalizeDigits, toPersianDigits } from '../lib/persian';
+import { getGameCatalog, normalizeDigits } from '../lib/persian';
+import { useI18n } from '../lib/i18n';
 import { useServerTime } from '../hooks/useServerTime';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import type { Family, PlayerSession } from '../types/game';
 import { ConnectionPill } from '../components/ConnectionPill';
 import { FamilyBadge } from '../components/FamilyBadge';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { LeaderboardView } from '../components/LeaderboardView';
 import { PodiumView } from '../components/PodiumView';
 import { Game1Quiz } from '../games/Game1Quiz';
@@ -24,6 +26,7 @@ import { Game6WhoInRoom } from '../games/Game6WhoInRoom';
 import { Game7SpeedMath } from '../games/Game7SpeedMath';
 
 export function PlayerPage() {
+  const { lang, t, fmtNum } = useI18n();
   const [session, setSession] = useState<PlayerSession | null>(() => loadPlayerSession());
   const [codeInput, setCodeInput] = useState('');
   const [nameInput, setNameInput] = useState('');
@@ -63,7 +66,6 @@ export function PlayerPage() {
     [submissions, session]
   );
 
-  // Lookup families automatically when 4 digits are typed
   useEffect(() => {
     const normalized = normalizeDigits(codeInput);
     if (normalized.length !== 4 || !/^\d{4}$/.test(normalized)) {
@@ -88,7 +90,7 @@ export function PlayerPage() {
         if (error || !data || !data.found) {
           setAvailableFamilies([]);
           setSelectedFamilyId('');
-          setJoinError('اتاقی با این کد پیدا نشد.');
+          setJoinError(t('اتاقی با این کد پیدا نشد.', 'No room found with this code.'));
           return;
         }
         const fams = (data.families as Family[]) ?? [];
@@ -101,28 +103,21 @@ export function PlayerPage() {
     return () => {
       cancelled = true;
     };
-  }, [codeInput]);
-
-  // If saved session points to a deleted room, allow rejoining
-  useEffect(() => {
-    if (session && !loading && !room && roomError) {
-      // keep error visible with exit button
-    }
-  }, [session, loading, room, roomError]);
+  }, [codeInput, t]);
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = normalizeDigits(codeInput);
     if (code.length !== 4) {
-      setJoinError('کد اتاق باید ۴ رقمی باشد.');
+      setJoinError(t('کد اتاق باید ۴ رقمی باشد.', 'Room code must be 4 digits.'));
       return;
     }
     if (!nameInput.trim()) {
-      setJoinError('لطفاً نام خود را وارد کنید.');
+      setJoinError(t('لطفاً نام خود را وارد کنید.', 'Please enter your name.'));
       return;
     }
     if (!selectedFamilyId) {
-      setJoinError('لطفاً خانواده‌ی خود را انتخاب کنید.');
+      setJoinError(t('لطفاً خانواده‌ی خود را انتخاب کنید.', 'Please pick your family.'));
       return;
     }
 
@@ -136,7 +131,7 @@ export function PlayerPage() {
       });
 
       if (error || !data) {
-        setJoinError(error?.message ?? 'خطا در ورود به اتاق');
+        setJoinError(error?.message ?? t('خطا در ورود به اتاق', 'Failed to join room'));
         return;
       }
 
@@ -197,31 +192,41 @@ export function PlayerPage() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card-panel max-w-md w-full space-y-3 text-center">
           <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
-          <h1 className="text-xl font-extrabold">تنظیمات Supabase وارد نشده است</h1>
+          <h1 className="text-xl font-extrabold">
+            {t('تنظیمات Supabase وارد نشده است', 'Supabase is not configured')}
+          </h1>
           <p className="text-sm text-slate-300 leading-7">
-            لطفاً فایل <code className="text-amber-300">.env</code> را بر اساس <code className="text-amber-300">.env.example</code> بسازید و مقادیر <code className="text-amber-300">VITE_SUPABASE_URL</code> و <code className="text-amber-300">VITE_SUPABASE_ANON_KEY</code> را قرار دهید.
+            {t(
+              'لطفاً فایل .env را بر اساس .env.example بسازید و مقادیر VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY را قرار دهید.',
+              'Create a .env file from .env.example and set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
+            )}
           </p>
         </div>
       </div>
     );
   }
 
-  // JOIN SCREEN
   if (!session) {
     return (
       <div className="min-h-screen flex flex-col justify-between p-4 max-w-md mx-auto">
-        <div className="pt-6 space-y-6">
+        <div className="pt-4 space-y-5">
+          <div className="flex justify-end">
+            <LanguageToggle />
+          </div>
+
           <div className="text-center space-y-2">
             <div className="text-5xl">🎉</div>
-            <h1 className="text-3xl font-extrabold text-white">دورهمی فامیلی</h1>
+            <h1 className="text-3xl font-extrabold text-white">{t('دورهمی فامیلی', 'Family Party')}</h1>
             <p className="text-sm text-slate-300">
-              کد اتاق ۴ رقمی رو از میزبان بگیر و وارد بازی شو!
+              {t('کد اتاق ۴ رقمی رو از میزبان بگیر و وارد بازی شو!', 'Get the 4-digit room code from the host to join!')}
             </p>
           </div>
 
           <form onSubmit={handleJoin} className="card-panel space-y-4">
             <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-300">کد اتاق (۴ رقمی)</label>
+              <label className="block text-sm font-bold text-slate-300">
+                {t('کد اتاق (۴ رقمی)', 'Room Code (4 digits)')}
+              </label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -236,26 +241,26 @@ export function PlayerPage() {
               {lookupLoading && (
                 <div className="flex items-center gap-2 text-xs text-amber-300 pt-1">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  در حال بررسی کد اتاق...
+                  {t('در حال بررسی کد اتاق...', 'Checking room code...')}
                 </div>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-300">نام شما</label>
+              <label className="block text-sm font-bold text-slate-300">{t('نام شما', 'Your Name')}</label>
               <input
                 type="text"
                 maxLength={24}
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
-                placeholder="مثلاً علی یا خاله مریم"
+                placeholder={t('مثلاً علی یا خاله مریم', 'e.g. Alex or Aunt Sara')}
                 className="input-touch"
                 autoComplete="off"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-300">انتخاب خانواده</label>
+              <label className="block text-sm font-bold text-slate-300">{t('انتخاب خانواده', 'Select Family')}</label>
               <select
                 value={selectedFamilyId}
                 onChange={(e) => setSelectedFamilyId(e.target.value)}
@@ -264,7 +269,9 @@ export function PlayerPage() {
               >
                 {availableFamilies.length === 0 ? (
                   <option value="">
-                    {lookupDone ? 'اتاقی پیدا نشد' : 'ابتدا کد اتاق ۴ رقمی را وارد کنید'}
+                    {lookupDone
+                      ? t('اتاقی پیدا نشد', 'No room found')
+                      : t('ابتدا کد اتاق ۴ رقمی را وارد کنید', 'Enter a 4-digit room code first')}
                   </option>
                 ) : (
                   availableFamilies.map((f) => (
@@ -290,12 +297,12 @@ export function PlayerPage() {
               {joining ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  در حال ورود...
+                  {t('در حال ورود...', 'Joining...')}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-5 h-5" />
-                  ورود به بازی
+                  {t('ورود به بازی', 'Join Game')}
                 </>
               )}
             </button>
@@ -304,27 +311,26 @@ export function PlayerPage() {
 
         <footer className="py-5 flex items-center justify-center gap-4 text-xs text-slate-400">
           <Link to="/host" className="hover:text-amber-300 transition-colors">
-            پنل میزبان
+            {t('پنل میزبان', 'Host Panel')}
           </Link>
           <span>•</span>
           <Link to="/test-connection" className="hover:text-amber-300 transition-colors">
-            تست اتصال
+            {t('تست اتصال', 'Connection Test')}
           </Link>
           <span>•</span>
           <Link to="/admin" className="hover:text-amber-300 transition-colors">
-            مدیریت سوالات
+            {t('مدیریت سوالات', 'Admin')}
           </Link>
         </footer>
       </div>
     );
   }
 
-  // LOADING OR MISSING ROOM
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4">
         <Loader2 className="w-10 h-10 text-amber-400 animate-spin" />
-        <p className="font-bold text-slate-300">در حال اتصال به اتاق بازی...</p>
+        <p className="font-bold text-slate-300">{t('در حال اتصال به اتاق بازی...', 'Connecting to game room...')}</p>
       </div>
     );
   }
@@ -334,41 +340,41 @@ export function PlayerPage() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card-panel max-w-sm w-full text-center space-y-4">
           <AlertTriangle className="w-12 h-12 text-rose-400 mx-auto" />
-          <h2 className="text-xl font-extrabold">{roomError ?? 'اتاق پیدا نشد'}</h2>
+          <h2 className="text-xl font-extrabold">{roomError ?? t('اتاق پیدا نشد', 'Room not found')}</h2>
           <button
             type="button"
             onClick={handleLeave}
             className="btn-touch w-full bg-amber-400 text-slate-950"
           >
-            ورود به اتاق جدید
+            {t('ورود به اتاق جدید', 'Join Another Room')}
           </button>
         </div>
       </div>
     );
   }
 
-  const gameMeta = GAME_CATALOG[room.current_game];
+  const gameMeta = getGameCatalog(lang)[room.current_game];
 
   return (
     <div className="min-h-screen max-w-lg mx-auto p-4 pb-10 flex flex-col gap-4">
-      {/* Top Status Bar */}
       <header className="flex items-center justify-between gap-2 bg-surface-900/90 border border-white/10 rounded-2xl px-3 py-2.5">
         <div className="min-w-0 flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
             <span className="font-extrabold text-sm truncate">{myPlayer?.name ?? session.playerName}</span>
             <span className="text-xs font-extrabold text-amber-300 bg-amber-400/15 px-2 py-0.5 rounded-full tabular-nums">
-              {toPersianDigits(myPlayer?.score ?? 0)} امتیاز
+              {fmtNum(myPlayer?.score ?? 0)} {t('امتیاز', 'pts')}
             </span>
           </div>
           {myFamily && <FamilyBadge name={myFamily.name} color={myFamily.color} size="sm" />}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <LanguageToggle />
           <ConnectionPill status={connectionStatus} />
           <button
             type="button"
             onClick={handleLeave}
-            title="خروج از اتاق"
+            title={t('خروج از اتاق', 'Leave Room')}
             className="w-9 h-9 rounded-xl bg-surface-800 hover:bg-rose-500/20 flex items-center justify-center text-slate-300 hover:text-rose-300"
           >
             <LogOut className="w-4 h-4" />
@@ -382,26 +388,31 @@ export function PlayerPage() {
         </div>
       )}
 
-      {/* Main Content */}
       {room.status === 'LOBBY' ? (
         <div className="space-y-4 animate-pop-in">
           <div className="card-panel text-center space-y-3 py-8">
             <div className="text-5xl">🛋️</div>
-            <h2 className="text-2xl font-extrabold text-white">وارد دورهمی شدی!</h2>
+            <h2 className="text-2xl font-extrabold text-white">{t('وارد دورهمی شدی!', "You're in!")}</h2>
             <p className="text-sm text-slate-300">
-              کد اتاق: <span className="font-extrabold text-amber-300 tracking-widest">{toPersianDigits(room.code)}</span>
+              {t('کد اتاق:', 'Room Code:')}{' '}
+              <span className="font-extrabold text-amber-300 tracking-widest">{fmtNum(room.code)}</span>
             </p>
             <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 border border-indigo-400/40 px-4 py-2 font-bold text-indigo-200">
               <Users className="w-4 h-4" />
-              <span>{toPersianDigits(players.length)} نفر تا الان وارد شدند</span>
+              <span>
+                {t(
+                  `${fmtNum(players.length)} نفر تا الان وارد شدند`,
+                  `${fmtNum(players.length)} guests joined`
+                )}
+              </span>
             </div>
             <p className="text-xs text-slate-400 pt-2">
-              منتظر بمون تا میزبان بازی رو شروع کنه...
+              {t('منتظر بمون تا میزبان بازی رو شروع کنه...', 'Waiting for the host to start the game...')}
             </p>
           </div>
 
           <div className="card-panel space-y-2.5">
-            <div className="font-bold text-sm text-slate-300">مهمانان حاضر در اتاق</div>
+            <div className="font-bold text-sm text-slate-300">{t('مهمانان حاضر در اتاق', 'Players in Room')}</div>
             <div className="flex flex-wrap gap-2">
               {players.map((p) => {
                 const fam = families.find((f) => f.id === p.family_id);
@@ -429,9 +440,9 @@ export function PlayerPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs font-bold text-slate-400 px-1">
             <span>
-              {gameMeta.emoji} بازی {toPersianDigits(gameMeta.order)}: {gameMeta.shortTitle}
+              {gameMeta.emoji} {t('بازی', 'Game')} {fmtNum(gameMeta.order)}: {gameMeta.shortTitle}
             </span>
-            <span>دور {toPersianDigits(room.round_number)}</span>
+            <span>{t('دور', 'Round')} {fmtNum(room.round_number)}</span>
           </div>
 
           {room.current_game === 1 && (

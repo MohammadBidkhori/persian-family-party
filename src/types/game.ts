@@ -1,3 +1,4 @@
+export type Language = 'fa' | 'en';
 export type RoomStatus = 'LOBBY' | 'PLAYING' | 'FINISHED';
 export type GameNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type RoomPhase = 'INTRO' | 'ACTIVE' | 'VOTING' | 'REVEAL' | 'LEADERBOARD' | 'PODIUM';
@@ -101,6 +102,7 @@ export interface RoundMeta {
 export interface Room {
   id: string;
   code: string;
+  language?: Language;
   status: RoomStatus;
   current_game: GameNumber;
   phase: RoomPhase;
@@ -137,6 +139,7 @@ export interface Player {
 export interface GameItem {
   id: string;
   game_type: GameNumber;
+  language?: Language;
   category: string | null;
   difficulty: Difficulty | null;
   content: Record<string, unknown>;
@@ -181,4 +184,12 @@ export interface PlayerStanding {
   player: Player;
   family: Family | undefined;
   rank: number;
+}
+
+export interface HostPreviewItem {
+  id: string;
+  category: string | null;
+  difficulty: Difficulty | null;
+  content: Record<string, unknown>;
+  used: boolean;
 }
